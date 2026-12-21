@@ -25,7 +25,12 @@ import kotlin.Unit;
 
 /** Home scrolls independently of the Apps grid. The portrait floats below the tabs. */
 final class MuseDashboard extends FrameLayout {
-    private static final String GREETING = "Say 'Hey Muse' to get started";
+    private static final int BUBBLE_SP = 30;
+    private static final int DOCK_CENTER_DP = 82;
+    private static final int DOCK_RADIUS_DP = 74;
+    private static final String RETURN_TO_CALL = "Switch back to Muse";
+    private final JollyPortrait headset;
+    private Runnable resumeCall;
     private String message;
     private String listeningDescription = "";
     private final HomeCards cards;
@@ -35,7 +40,7 @@ final class MuseDashboard extends FrameLayout {
     private final AvatarView avatar;
     private final JollyPortrait fallback;
     private final Button bubble;
-    private final int diameter, stage, inset, collapseDistance;
+    private final int diameter, portraitTop, inset, collapseDistance;
     private final kotlin.jvm.functions.Function0<Unit> avatarChanged = () -> {
         reloadAvatar();
         return Unit.INSTANCE;
@@ -51,15 +56,18 @@ final class MuseDashboard extends FrameLayout {
         boolean shortScreen = getResources().getConfiguration().screenHeightDp < 900;
         diameter = dp(shortScreen ? 216 : 300);
         inset = dp(148);
-        stage = diameter + dp(shortScreen ? 156 : 204);
-        // Add space below the portrait independently of the greeting and avatar positions.
-        int cardsTop = stage + dp(shortScreen ? 32 : 52);
+        // Reserve room for the tallest speech bubble below the tabs. Keep the
+        // scrolled portrait anchored to the header independently of this gap.
+        portraitTop = dp(shortScreen ? 164 : 188);
+        int cardsTop = portraitTop + diameter + dp(shortScreen ? 56 : 100);
         // Finish shrinking before the first card scrolls behind the portrait.
         collapseDistance = cardsTop - dp(174);
-        feed = new DashboardFeed(context, font, cards, cardsTop, pairingCard);
-        feed.setFadingEdgeLength(dp(208));
+        // Fade across the whole docked portrait and ease into the card below it.
+        int fadeTop = dp(DOCK_CENTER_DP - DOCK_RADIUS_DP);
+        feed = new DashboardFeed(context, font, cards, cardsTop - fadeTop, pairingCard);
+        feed.setFadingEdgeLength(dp(2 * DOCK_RADIUS_DP + 108));
         LayoutParams bounds = new LayoutParams(-1, -1);
-        bounds.topMargin = inset;
+        bounds.topMargin = inset + fadeTop;
         addView(feed, bounds);
 
         portrait = new FrameLayout(context);
@@ -70,21 +78,27 @@ final class MuseDashboard extends FrameLayout {
         portrait.setClipToOutline(true);
         portrait.setContentDescription("Jolly, start a Muse voice call");
         portrait.setFocusable(true);
-        portrait.setOnClickListener(v -> call.run());
+        portrait.setOnClickListener(v -> { if (resumeCall != null) resumeCall.run(); else call.run(); });
         portrait.setForeground(new RippleDrawable(ColorStateList.valueOf(0x42ffffff), null, null));
         fallback = new JollyPortrait(context);
         fallback.setScaleType(ImageView.ScaleType.CENTER_CROP);
         portrait.addView(fallback, new LayoutParams(-1, -1));
         avatar = new AvatarView(context);
         portrait.addView(avatar, new LayoutParams(-1, -1));
+        headset = new JollyPortrait(context, true);
+        headset.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        headset.setVisibility(GONE);
+        portrait.addView(headset, new LayoutParams(-1, -1));
         addView(portrait, new LayoutParams(diameter, diameter));
         bubble = new Button(context);
-        bubble.setText(GREETING);
         bubble.setAllCaps(false);
         bubble.setSingleLine();
         bubble.setTypeface(Typeface.create(font, 700, false));
         bubble.setTextColor(0xff122337);
-        bubble.setTextSize(23);
+        bubble.setTextSize(BUBBLE_SP);
+        bubble.setMaxWidth(getResources().getDisplayMetrics().widthPixels - dp(76));
+        bubble.setHorizontallyScrolling(false);
+        bubble.setAutoSizeTextTypeUniformWithConfiguration(17, BUBBLE_SP, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         bubble.setPadding(dp(30), 0, dp(30), dp(18));
         bubble.setStateListAnimator(null);
         ShapeDrawable shape = new ShapeDrawable(new Shape() {
@@ -103,48 +117,65 @@ final class MuseDashboard extends FrameLayout {
         shape.getPaint().setColor(0xffe3f0ff);
         bubble.setBackground(new RippleDrawable(ColorStateList.valueOf(0x4481baff), shape, null));
         bubble.setOnClickListener(v -> {
-            if (message != null) {
+            if (resumeCall != null) {
+                resumeCall.run();
+            } else if (message != null) {
                 cards.dismissBubble(message);
                 refreshMessage();
             }
         });
         bubble.setClickable(false);
         bubble.setFocusable(false);
-        addView(bubble, new LayoutParams(-2, dp(94)));
+        addView(bubble, new LayoutParams(-2, dp(104)));
+        refreshMessage(true);
         feed.setOnScrollChangeListener((v, x, y, oldX, oldY) -> position());
     }
 
+    void callState(Runnable resume) {
+        if ((resume == null) == (resumeCall == null)) return;
+        resumeCall = resume;
+        boolean activeCall = resume != null;
+        headset.setVisibility(activeCall ? VISIBLE : GONE);
+        setActive(active);
+        portrait.setContentDescription(activeCall ? RETURN_TO_CALL : "Jolly, start a Muse voice call");
+        bubble.setPressed(false);
+        refreshMessage(true);
+    }
+
     void listening(boolean on, String description) {
-        if (description.equals(listeningDescription)) return;
+        int textColor = on || resumeCall != null ? 0xff122337 : 0xff53667b;
+        if (description.equals(listeningDescription) && bubble.getCurrentTextColor() == textColor) return;
         listeningDescription = description;
-        bubble.setTextColor(on ? 0xff122337 : 0xff53667b);
+        bubble.setTextColor(textColor);
         describeBubble();
     }
 
     private void describeBubble() {
-        bubble.setContentDescription(message == null ? GREETING + ". " + listeningDescription
+        bubble.setContentDescription(resumeCall != null ? RETURN_TO_CALL : message == null ? bubble.getText() + ". " + listeningDescription
                 : message + ". Dismiss this message");
     }
 
-    private void refreshMessage() {
+    private void refreshMessage() { refreshMessage(false); }
+
+    private void refreshMessage(boolean force) {
         // Keep the text stable while a finger is resting on it, even across a rotation.
         if (bubble.isPressed()) return;
-        String next = cards.bubble();
-        if (android.text.TextUtils.equals(next, message)) return;
-        message = next;
-        boolean plain = next == null;
-        bubble.setText(plain ? GREETING : next);
-        bubble.setClickable(!plain);
-        bubble.setFocusable(!plain);
+        HomeCards.Bubble slot = resumeCall == null ? cards.bubbleAt(System.currentTimeMillis()) : null;
+        String next = slot == null ? RETURN_TO_CALL : slot.getText();
+        boolean plain = slot == null || !slot.getDismissible();
+        if (!force && plain == (message == null) && next.contentEquals(bubble.getText())) return;
+        message = plain ? null : next;
+        bubble.setText(next);
+        bubble.setClickable(!plain || resumeCall != null);
+        bubble.setFocusable(!plain || resumeCall != null);
         describeBubble();
         bubble.setSingleLine(plain);
         bubble.setMaxLines(plain ? 1 : 3);
         bubble.setHorizontallyScrolling(false);
         bubble.setGravity(Gravity.CENTER);
-        bubble.setAutoSizeTextTypeUniformWithConfiguration(15, 23, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         LayoutParams box = (LayoutParams)bubble.getLayoutParams();
         box.width = plain ? -2 : Math.min(dp(700), getResources().getDisplayMetrics().widthPixels - dp(80));
-        box.height = dp(plain ? 94 : 134);
+        box.height = dp(plain ? 104 : 144);
         bubble.setLayoutParams(box);
     }
 
@@ -156,11 +187,11 @@ final class MuseDashboard extends FrameLayout {
     private void position() {
         float t = Math.min(1, Math.max(0, feed.getScrollY() / (float) collapseDistance));
         float x = getWidth() * .5f;
-        float dock = inset + dp(82);
-        float center = inset + stage * .5f + dp(54);
+        float dock = inset + dp(DOCK_CENTER_DP);
+        float center = inset + portraitTop + diameter * .5f;
         place(portrait, x, center + (dock - center) * t,
-                1 - t + t * dp(148) / diameter);
-        float bubbleY = center - diameter * .5f - dp(message == null ? 61 : 81);
+                1 - t + t * dp(2 * DOCK_RADIUS_DP) / diameter);
+        float bubbleY = center - diameter * .5f - dp(message == null ? 66 : 86);
         float fade = Math.min(1, t * 3.5f);
         bubble.setVisibility(fade >= 1 ? INVISIBLE : VISIBLE);
         bubble.setAlpha(1 - fade);
@@ -178,12 +209,13 @@ final class MuseDashboard extends FrameLayout {
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
-            tracking = event.getY() >= inset && (hit(portrait, event) || (bubble.isClickable() && hit(bubble, event)));
+            tracking = event.getY() >= inset && (event.getY() < feed.getTop()
+                    || hit(portrait, event) || (bubble.isClickable() && hit(bubble, event)));
             downY = event.getY();
         }
         if (tracking) {
             MotionEvent copy = MotionEvent.obtain(event);
-            copy.offsetLocation(0, -inset);
+            copy.offsetLocation(0, -feed.getTop());
             boolean drag = Float.isNaN(downY) || (action == MotionEvent.ACTION_MOVE &&
                     Math.abs(event.getY() - downY) > ViewConfiguration.get(getContext()).getScaledTouchSlop());
             if (drag && !Float.isNaN(downY)) {
@@ -201,7 +233,8 @@ final class MuseDashboard extends FrameLayout {
             copy.recycle();
             if (drag) return true;
         }
-        return super.dispatchTouchEvent(event);
+        // Keep receiving drags that start in the empty space beside the docked portrait.
+        return super.dispatchTouchEvent(event) || tracking;
     }
 
     private boolean hit(View v, MotionEvent e) {
@@ -215,8 +248,10 @@ final class MuseDashboard extends FrameLayout {
 
     void setActive(boolean show) {
         active = show;
-        avatar.setActive(show && ValueAnimator.areAnimatorsEnabled());
-        fallback.animateIdle(show && avatar.getVisibility() != VISIBLE);
+        boolean normal = show && resumeCall == null;
+        avatar.setActive(normal && ValueAnimator.areAnimatorsEnabled());
+        fallback.animateIdle(normal && avatar.getVisibility() != VISIBLE);
+        headset.animateIdle(show && resumeCall != null);
         feed.setActive(show);
     }
 

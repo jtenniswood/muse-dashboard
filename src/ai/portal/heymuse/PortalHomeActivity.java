@@ -106,7 +106,6 @@ public final class PortalHomeActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (state == null) checkCallHome(getIntent());
         getWindow().setStatusBarColor(BACKGROUND);
         getWindow().setNavigationBarColor(BACKGROUND);
         font = Typeface.createFromAsset(getAssets(), "Inter.ttf");
@@ -185,7 +184,7 @@ public final class PortalHomeActivity extends Activity {
         page.addView(grid, appsGrid);
 
         setContentView(root);
-        selectHome(getIntent().getBooleanExtra(SHOW_CARD_HOME, false)
+        selectHome(isCallHome(getIntent()) || getIntent().getBooleanExtra(SHOW_CARD_HOME, false)
                 || (state != null && state.getBoolean("home_tab")));
         setEditing(getIntent().getBooleanExtra(EDIT_APPS, false)
                 || (state != null && state.getBoolean(EDIT_APPS)));
@@ -195,7 +194,15 @@ public final class PortalHomeActivity extends Activity {
         startActivity(new Intent(this, MainActivity.class).putExtra(MainActivity.FROM_LAUNCHER, true));
     }
 
+    private void resumeMuseCall() {
+        if (MuseButtons.connected != null) MuseButtons.connected.resumeCall();
+    }
+
     private void startMuseCall() {
+        if (MuseButtons.connected != null && MuseButtons.connected.hasActiveCall()) {
+            MuseButtons.connected.resumeCall();
+            return;
+        }
         WakeService listener = WakeService.running;
         if (WakeService.enabled(this) && listener != null) {
             listener.openCall();
@@ -240,7 +247,10 @@ public final class PortalHomeActivity extends Activity {
     }
 
     private LinearLayout createPairingCard() {
-        LinearLayout card = homeCard("Muse display");
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(shape(CardColors.SURFACE, Color.TRANSPARENT, 30));
+        card.setPadding(dp(36), dp(28), dp(36), dp(34));
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         card.addView(row);
@@ -248,15 +258,16 @@ public final class PortalHomeActivity extends Activity {
         LinearLayout details = new LinearLayout(this);
         details.setOrientation(LinearLayout.VERTICAL);
         row.addView(details, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView title = text("Pair for visual updates", 24, 700, TEXT);
+        TextView title = text("Pair for visual updates", 29, 700, CardColors.TEXT);
+        title.setPadding(0, dp(6), 0, dp(8));
         title.setAccessibilityHeading(true);
         details.addView(title);
-        TextView instructions = text("Scan the QR code with your phone to get your SDK token.", 17, 400, MUTED);
+        TextView instructions = text("Scan the QR code with your phone to get your SDK token.", 17, 400, CardColors.DETAIL);
         instructions.setLineSpacing(dp(3), 1f);
         LinearLayout.LayoutParams description = new LinearLayout.LayoutParams(-1, -2);
         description.topMargin = dp(6);
         details.addView(instructions, description);
-        pairingStatus = text("", 16, 600, ACTIVE);
+        pairingStatus = text("", 16, 600, CardColors.DETAIL);
         pairingStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         pairingStatus.setVisibility(View.GONE);
         details.addView(pairingStatus);
@@ -280,9 +291,10 @@ public final class PortalHomeActivity extends Activity {
         setup.setAllCaps(false);
         setup.setTextSize(17);
         setup.setTypeface(Typeface.create(font, 600, false));
-        setup.setTextColor(TEXT);
+        setup.setTextColor(CardColors.TEXT);
         setup.setMinHeight(dp(52));
-        setup.setBackground(buttonBackground(26));
+        setup.setBackground(new RippleDrawable(ColorStateList.valueOf(CardColors.RIPPLE),
+                shape(CardColors.CONTROL, Color.TRANSPARENT, 26), null));
         setup.setOnClickListener(view -> startActivity(new Intent(this, MainActivity.class)
                 .putExtra(MainActivity.OPEN_PAIRING, true)));
         LinearLayout.LayoutParams setupBounds = new LinearLayout.LayoutParams(-1, -2);
@@ -308,18 +320,6 @@ public final class PortalHomeActivity extends Activity {
         return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888);
     }
 
-    private LinearLayout homeCard(String label) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(shape(SURFACE, BORDER, 24));
-        card.setPadding(dp(24), dp(18), dp(24), dp(20));
-        TextView source = text(label, 16, 700, 0xffbad5f0);
-        LinearLayout.LayoutParams sourceBounds = new LinearLayout.LayoutParams(-1, -2);
-        sourceBounds.bottomMargin = dp(10);
-        card.addView(source, sourceBounds);
-        return card;
-    }
-
     private void selectHome(boolean selected) {
         if (selected && homeSelected) homeScene.top();
         homeSelected = selected;
@@ -336,8 +336,8 @@ public final class PortalHomeActivity extends Activity {
 
     private void styleTab(Button view, boolean selected) {
         view.setSelected(selected);
-        view.setTextColor(selected ? 0xff101d2b : TEXT);
-        view.setBackground(selected ? shape(0xffbad5f0, 0xffbad5f0, 34) : null);
+        view.setTextColor(selected ? CardColors.TEXT : TEXT);
+        view.setBackground(selected ? shape(CardColors.SURFACE, CardColors.SURFACE, 34) : null);
     }
 
     private void updateJollyAnimation() {
@@ -350,22 +350,20 @@ public final class PortalHomeActivity extends Activity {
         super.onSaveInstanceState(state);
     }
 
-    private void checkCallHome(Intent intent) {
-        if (intent.hasCategory(Intent.CATEGORY_HOME) && MuseButtons.connected != null) {
-            MuseButtons.connected.homeDuringCall();
-        }
+    private boolean isCallHome(Intent intent) {
+        return intent.hasCategory(Intent.CATEGORY_HOME) && MuseButtons.connected != null
+                && MuseButtons.connected.hasActiveCall();
     }
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        checkCallHome(intent);
         if (intent.getBooleanExtra(SHOW_APPS, false)) {
             setEditing(false);
             selectHome(false);
         }
         if (intent.getBooleanExtra(EDIT_APPS, false)) setEditing(true);
-        if (intent.getBooleanExtra(SHOW_CARD_HOME, false)) {
+        if (isCallHome(intent) || intent.getBooleanExtra(SHOW_CARD_HOME, false)) {
             setEditing(false);
             selectHome(true);
         }
@@ -482,6 +480,8 @@ public final class PortalHomeActivity extends Activity {
         boolean listening = listener != null && listener.isListening();
         boolean enabled = WakeService.enabled(this);
         String status = listening ? "Listening" : enabled ? "Paused" : "Off";
+        boolean inCall = MuseButtons.connected != null && MuseButtons.connected.hasActiveCall();
+        homeScene.callState(inCall ? this::resumeMuseCall : null);
         homeScene.listening(listening, status);
         homeScene.refresh();
         refreshPairingCard();

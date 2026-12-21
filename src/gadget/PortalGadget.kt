@@ -185,7 +185,7 @@ class PortalGadget : Service() {
             { JSONObject().put("software_version", version).put("screen", "Home tab") },
             "Portal Home is a visual dashboard. Target the speech bubble above the avatar using " +
                 "display.show_bubble with text (up to 80 characters) and optional seconds (default 60). " +
-                "Four messages rotate with the greeting. Specify slot 1–4 to update or clear one. Use display.clear_bubble without a slot to clear all messages. " +
+                "Four messages rotate with the wake phrase and a device-clock greeting. Specify slot 1–4 to update or clear one. Use display.clear_bubble without a slot to clear all messages. " +
                 "Prefer dedicated cards over text. Use display.show_emails for new emails. Write a short summary in your own words for each, including any action or deadline. Never forward raw snippets. " +
                 "Use display.show_calendar for dated events, " +
                 "display.show_todos for tasks and shopping, display.show_reminders for reminders, and display.show_weather for forecasts. " +
@@ -195,7 +195,12 @@ class PortalGadget : Service() {
                 "Add a title and body for labels and context. For custom art or animations, use display.show_image " +
                 "with a public HTTPS image url or inline base64 data. GIF and animated WebP loop on Home. " +
                 "The portrait can play the paired Muse account's idle clip automatically. " +
-                "Show several cards by sending one command per topic. Pass a short stable topic on every card. The 12 most recent topics stay on screen. To remove one use display.clear_card with topic.",
+                "Show one card per short stable topic. The title is the sole heading. Use the calendar or list name when known. Avoid repeating the heading in the body. " +
+                "Choose priority based on what matters to the user now. " +
+                "Use urgent for immediate action, high for upcoming deadlines, normal for routine tasks, low for background information. " +
+                "For time-sensitive priorities include priority_seconds until the urgency passes (e.g. 900 for 15 minutes). " +
+                "Use display.set_priority with topic and priority to reorder an existing card without rewriting it. " +
+                "Home keeps 12 cards, highest priority first, newest first on ties. To remove one use display.clear_card with topic.",
             cardCommands,
         )
         val client = MuseConnection(

@@ -20,16 +20,22 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** The same live cards and scroll behavior on Home and in the in-call panel. */
+/** Scrollable Home cards with a fading top edge. */
 final class DashboardFeed extends ScrollView {
+    private static final int BODY_WEIGHT = 400;
     private final HomeCards cards;
     private final Typeface font;
     private final LinearLayout stack;
     private final List<Tile> tiles = new ArrayList<>();
+    private final Set<String> expandedTopics = new HashSet<>();
     private final ExecutorService images = Executors.newSingleThreadExecutor();
     private boolean active;
     private String previous;
@@ -41,7 +47,6 @@ final class DashboardFeed extends ScrollView {
         this.font = font;
         this.cards = cards;
         setVerticalFadingEdgeEnabled(true);
-        setFadingEdgeLength(dp(86));
         setVerticalScrollBarEnabled(false);
         LinearLayout page = new LinearLayout(context);
         page.setOrientation(LinearLayout.VERTICAL);
@@ -83,8 +88,9 @@ final class DashboardFeed extends ScrollView {
     }
 
     void refresh() {
-        String current = cards.current();
-        long minute = System.currentTimeMillis() / 60000;
+        long now = System.currentTimeMillis();
+        String current = cards.orderedAt(now);
+        long minute = now / 60000;
         if (current.equals(previous)) {
             if (minute != lastMinute) {
                 lastMinute = minute;
@@ -114,10 +120,17 @@ final class DashboardFeed extends ScrollView {
                 stack.addView(tile, layout);
             }
         } catch (JSONException ignored) { /* Leave the avatar usable if an old card is unreadable. */ }
+        expandedTopics.removeIf(topic -> tiles.stream().noneMatch(tile -> tile.key.equals(topic)));
     }
 
     private final class Tile extends LinearLayout {
         private final DashboardGraphic graphic;
+        private final String key;
+        private final String heading;
+        private final TextView toggle;
+        private final Map<TextView, Integer> previewLines = new HashMap<>();
+        private int extraStart = -1, extraEnd;
+        private boolean expanded;
         private ImageView picture;
         private String imageId;
         private int request;
@@ -127,52 +140,44 @@ final class DashboardFeed extends ScrollView {
         Tile(JSONObject card) {
             super(DashboardFeed.this.getContext());
             setOrientation(VERTICAL);
-            GradientDrawable surface = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                    new int[]{0xff293749, 0xff1e2835});
+            GradientDrawable surface = new GradientDrawable();
+            String type = card.optString("type");
+            surface.setColor(CardColors.surfaceFor(type, card.has("image"), card.has("graphic")));
             surface.setCornerRadius(dp(30));
-            surface.setStroke(dp(1), 0xff3c5066);
             setBackground(surface);
-            setPadding(dp(26), dp(18), dp(22), dp(26));
+            setPadding(dp(36), dp(28), dp(36), dp(34));
             String title = card.optString("title");
             String topic = card.optString("topic");
+            // Muse can rename a card without changing its topic or losing its state.
+            heading = !title.isEmpty() ? title : topic.isEmpty() ? "Muse update" : topic;
             String id = topic.isEmpty() ? (title.isEmpty() ? "Muse" : title) : topic;
+            key = id.trim().toLowerCase(java.util.Locale.ROOT);
             LinearLayout row = new LinearLayout(getContext());
             row.setGravity(Gravity.CENTER_VERTICAL);
-            addView(row, new LinearLayout.LayoutParams(-1, dp(60)));
-            int accent = 0xffaed5ff;
-            switch (card.optString("type")) {
-                case "emails": accent = 0xffd3c0ff; break;
-                case "reminders": accent = 0xffffcf93; break;
-                case "todos": accent = 0xff96e2d2; break;
-                case "weather": accent = 0xffb0deff; break;
-            }
-            TextView source = label(topic.isEmpty() ? "Muse update" : topic, 24, 650, accent);
-            source.setSingleLine();
-            source.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            row.addView(source, new LinearLayout.LayoutParams(0, -2, 1f));
-            if ("emails".equals(card.optString("type"))) {
-                TextView count = label(String.valueOf(card.optJSONArray("emails").length()), 21, 700, accent);
+            row.setPadding(0, dp(8), 0, dp(12));
+            addView(row, new LinearLayout.LayoutParams(-1, -2));
+            TextView header = label(heading, 29, 650, CardColors.DETAIL);
+            header.setAccessibilityHeading(true);
+            preview(header, 2);
+            row.addView(header, new LinearLayout.LayoutParams(0, -2, 1f));
+            if ("emails".equals(type)) {
+                TextView count = label(String.valueOf(card.optJSONArray("emails").length()), 21, 700, CardColors.TEXT);
                 count.setPadding(dp(12), dp(3), dp(12), dp(3));
                 GradientDrawable badge = new GradientDrawable();
-                badge.setColor(0xff463f64);
+                badge.setColor(CardColors.CONTROL);
                 badge.setCornerRadius(dp(18));
                 count.setBackground(badge);
                 row.addView(count);
             }
-            TextView dismiss = label("×", 32, 400, 0xffbbccdf);
-            dismiss.setContentDescription("Dismiss " + id);
+            TextView dismiss = label("×", 23, 400, CardColors.MUTED);
+            dismiss.setContentDescription("Dismiss " + heading);
             dismiss.setGravity(Gravity.CENTER);
-            dismiss.setBackground(new RippleDrawable(ColorStateList.valueOf(0x4088bbff), null, null));
+            dismiss.setBackground(new RippleDrawable(ColorStateList.valueOf(CardColors.RIPPLE), null, null));
             dismiss.setOnClickListener(v -> { cards.dismiss(id); refresh(); });
             row.addView(dismiss, new LinearLayout.LayoutParams(dp(56), dp(56)));
-            if (!title.isEmpty() && !title.equalsIgnoreCase(topic)) {
-                TextView heading = label(title, 31, 650, 0xfff4f8ff);
-                heading.setAccessibilityHeading(true);
-                addView(heading);
-            }
             graphic = new DashboardGraphic(getContext(), font);
             graphic.bind(card);
-            switch (card.optString("type")) {
+            switch (type) {
                 case "emails": emails(card.optJSONArray("emails")); break;
                 case "calendar": agenda(card.optJSONArray("events")); break;
                 case "reminders":
@@ -180,19 +185,80 @@ final class DashboardFeed extends ScrollView {
                 case "weather": weather(card); break;
                 default: addView(graphic, new LinearLayout.LayoutParams(-1, dp(228)));
             }
+            extraEnd = getChildCount();
             if (card.has("image")) {
                 picture = new ImageView(getContext());
                 picture.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                picture.setContentDescription(title.isEmpty() ? id : title);
+                picture.setContentDescription(heading);
                 addView(picture, new LinearLayout.LayoutParams(-1, dp(300)));
                 imageId = card.optString("image");
             }
             String body = card.optString("body");
             if (!body.isEmpty()) {
-                TextView caption = label(body, 25, 500, 0xffe4ebf4);
+                TextView caption = label(body, 25, BODY_WEIGHT, CardColors.TEXT);
                 caption.setLineSpacing(dp(4), 1);
                 caption.setPadding(0, dp(8), 0, 0);
+                preview(caption, 3);
                 addView(caption);
+            }
+            toggle = label("", 20, 600, CardColors.TEXT);
+            toggle.setGravity(Gravity.CENTER);
+            toggle.setPadding(dp(24), 0, dp(24), 0);
+            toggle.setSingleLine();
+            GradientDrawable pill = new GradientDrawable();
+            pill.setColor(CardColors.CONTROL);
+            pill.setCornerRadius(dp(26));
+            toggle.setBackground(new RippleDrawable(ColorStateList.valueOf(CardColors.RIPPLE), pill, null));
+            toggle.setOnClickListener(v -> {
+                if (expanded) {
+                    expandedTopics.remove(key);
+                    // A long card's footer can be several screens below its title.
+                    int top = stack.getTop() + getTop();
+                    int target = Math.max(0, top - DashboardFeed.this.getVerticalFadingEdgeLength());
+                    if (DashboardFeed.this.getScrollY() > target) DashboardFeed.this.scrollTo(0, target);
+                } else {
+                    expandedTopics.add(key);
+                }
+                setExpanded(!expanded);
+            });
+            LinearLayout.LayoutParams button = new LinearLayout.LayoutParams(-2, dp(52));
+            button.gravity = Gravity.CENTER_HORIZONTAL;
+            button.topMargin = dp(14);
+            addView(toggle, button);
+            setExpanded(expandedTopics.contains(key));
+        }
+
+        private void preview(TextView text, int lines) {
+            text.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            previewLines.put(text, lines);
+        }
+
+        private void setExpanded(boolean show) {
+            expanded = show;
+            toggle.setText(show ? "Show less" : "Show more");
+            toggle.setContentDescription(toggle.getText() + " for " + heading);
+            if (extraStart >= 0) {
+                for (int i = extraStart; i < extraEnd; i++)
+                    getChildAt(i).setVisibility(show ? VISIBLE : GONE);
+            }
+            previewLines.forEach((text, lines) -> text.setMaxLines(show ? Integer.MAX_VALUE : lines));
+        }
+
+        @Override protected void onMeasure(int width, int height) {
+            super.onMeasure(width, height);
+            // Use the actual line breaks at the device's font size, including manual newlines.
+            boolean more = extraStart >= 0;
+            for (TextView text : previewLines.keySet()) {
+                android.text.Layout layout = text.getLayout();
+                if (layout == null || layout.getLineCount() == 0) continue;
+                int last = layout.getLineCount() - 1;
+                if (layout.getEllipsisCount(last) > 0 || layout.getLineCount() > previewLines.get(text)
+                        || layout.getLineEnd(last) < text.length()) more = true;
+            }
+            int visibility = more ? VISIBLE : GONE;
+            if (toggle.getVisibility() != visibility) {
+                toggle.setVisibility(visibility);
+                super.onMeasure(width, height);
             }
         }
 
@@ -204,12 +270,13 @@ final class DashboardFeed extends ScrollView {
 
         private void divider() {
             View rule = new View(getContext());
-            rule.setBackgroundColor(0x304e7398);
+            rule.setBackgroundColor(CardColors.BORDER);
             addView(rule, new LinearLayout.LayoutParams(-1, dp(1)));
         }
 
         private void emails(JSONArray messages) {
             for (int i = 0; i < messages.length(); i++) {
+                if (i == 1) extraStart = getChildCount();
                 if (i > 0) divider();
                 JSONObject email = messages.optJSONObject(i);
                 LinearLayout line = row();
@@ -217,32 +284,33 @@ final class DashboardFeed extends ScrollView {
                 line.setPadding(0, dp(16), 0, dp(16));
                 String sender = email.optString("sender");
                 TextView initial = label(sender.substring(0, sender.offsetByCodePoints(0, 1))
-                        .toUpperCase(java.util.Locale.ROOT), 20, 650, 0xffecdeff);
+                        .toUpperCase(java.util.Locale.ROOT), 20, 650, CardColors.TEXT);
                 initial.setGravity(Gravity.CENTER);
                 initial.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
                 GradientDrawable circle = new GradientDrawable();
                 circle.setShape(GradientDrawable.OVAL);
-                circle.setColor(0xff463f64);
+                circle.setColor(CardColors.CONTROL);
                 initial.setBackground(circle);
                 line.addView(initial, new LinearLayout.LayoutParams(dp(52), dp(52)));
                 LinearLayout details = new LinearLayout(getContext());
                 details.setOrientation(VERTICAL);
                 details.setPadding(dp(16), 0, 0, 0);
                 LinearLayout from = row();
-                TextView name = label(sender, 25, 650, 0xfff4f8ff);
+                TextView name = label(sender, 25, 550, CardColors.TEXT);
                 name.setSingleLine();
                 name.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 from.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
                 if (email.has("time")) {
-                    TextView time = label(email.optString("time"), 21, 550, 0xffd7ceff);
+                    TextView time = label(email.optString("time"), 21, BODY_WEIGHT, CardColors.DETAIL);
                     time.setPadding(dp(12), 0, 0, 0);
                     time.setMaxWidth(dp(205));
                     from.addView(time);
                 }
                 details.addView(from);
-                TextView summary = label(email.optString("summary"), 24, 500, 0xffedf4ff);
+                TextView summary = label(email.optString("summary"), 24, BODY_WEIGHT, CardColors.TEXT);
                 summary.setPadding(0, dp(5), 0, 0);
                 summary.setLineSpacing(dp(3), 1);
+                if (i == 0) preview(summary, 3);
                 details.addView(summary);
                 line.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
                 addView(line);
@@ -252,29 +320,32 @@ final class DashboardFeed extends ScrollView {
         private void agenda(JSONArray events) {
             String lastDay = "";
             for (int i = 0; i < events.length(); i++) {
+                if (i == 2) extraStart = getChildCount();
                 JSONObject event = events.optJSONObject(i);
                 String day = event.optString("day");
                 if (!lastDay.equals(day)) {
-                    TextView date = label(day, 22, 650, 0xffabd4ff);
+                    TextView date = label(day, 22, 650, CardColors.DETAIL);
                     date.setPadding(0, dp(16), 0, dp(6));
                     addView(date);
                     lastDay = day;
                 }
                 LinearLayout line = row();
                 line.setPadding(0, dp(8), 0, dp(8));
-                line.addView(label(event.optString("time"), 22, 600, 0xffd8e7f9),
+                line.addView(label(event.optString("time"), 22, BODY_WEIGHT, CardColors.DETAIL),
                         new LinearLayout.LayoutParams(dp(202), -2));
                 View bar = new View(getContext());
                 GradientDrawable stripe = new GradientDrawable();
-                stripe.setColor(0xff89bdff);
+                stripe.setColor(CardColors.DETAIL);
                 stripe.setCornerRadius(dp(3));
                 bar.setBackground(stripe);
                 line.addView(bar, new LinearLayout.LayoutParams(dp(4), -1));
                 LinearLayout details = new LinearLayout(getContext());
                 details.setOrientation(VERTICAL);
                 details.setPadding(dp(18), dp(4), 0, dp(4));
-                details.addView(label(event.optString("text"), 25, 600, 0xfff4f8ff));
-                if (event.has("location")) details.addView(label(event.optString("location"), 21, 500, 0xffd0deed));
+                TextView eventName = label(event.optString("text"), 25, BODY_WEIGHT, CardColors.TEXT);
+                if (i < 2) preview(eventName, 2);
+                details.addView(eventName);
+                if (event.has("location")) details.addView(label(event.optString("location"), 21, BODY_WEIGHT, CardColors.DETAIL));
                 line.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
                 addView(line);
             }
@@ -283,12 +354,13 @@ final class DashboardFeed extends ScrollView {
         private void checklist(JSONObject card, String id) {
             JSONArray items = card.optJSONArray("items");
             boolean tasks = "todos".equals(card.optString("type"));
-            TextView progress = label("", 22, 600, 0xff96e2d2);
+            TextView progress = label("", 22, BODY_WEIGHT, CardColors.DETAIL);
             if (tasks) {
                 progress.setPadding(0, dp(4), 0, dp(8));
                 addView(progress);
             }
             for (int i = 0; i < items.length(); i++) {
+                if (i == 2) extraStart = getChildCount();
                 if (i != 0) divider();
                 JSONObject item = items.optJSONObject(i);
                 int index = i;
@@ -296,27 +368,30 @@ final class DashboardFeed extends ScrollView {
                 line.setPadding(0, dp(15), 0, dp(15));
                 line.setMinimumHeight(dp(84));
                 android.widget.CheckBox check = new android.widget.CheckBox(getContext());
-                check.setButtonTintList(ColorStateList.valueOf(tasks ? 0xff96e2d2 : 0xffffcf93));
+                check.setButtonTintList(tasks ? ColorStateList.valueOf(CardColors.DETAIL) :
+                        new ColorStateList(new int[][] {{android.R.attr.state_checked}, {}},
+                                new int[] {CardColors.DETAIL, CardColors.MUTED}));
                 check.setFocusable(false);
                 check.setClickable(false);
                 check.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-                check.setScaleX(1.3f);
-                check.setScaleY(1.3f);
+                check.setScaleX(tasks ? 1.3f : 1f);
+                check.setScaleY(tasks ? 1.3f : 1f);
                 line.addView(check, new LinearLayout.LayoutParams(dp(54), -2));
                 LinearLayout details = new LinearLayout(getContext());
                 details.setOrientation(VERTICAL);
-                TextView name = label(item.optString("text"), 26, 550, 0xfff4f8ff);
+                TextView name = label(item.optString("text"), 26, BODY_WEIGHT, CardColors.TEXT);
+                if (i < 2) preview(name, 2);
                 details.addView(name);
-                TextView due = label("", 22, 600, 0xffffcf93);
+                TextView due = label("", 22, BODY_WEIGHT, CardColors.DETAIL);
                 if (item.has("due")) details.addView(due);
                 line.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
-                line.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3088bbff), null, null));
+                line.setBackground(new RippleDrawable(ColorStateList.valueOf(CardColors.RIPPLE), null, null));
                 Runnable render = () -> {
                     boolean done = item.optBoolean("done");
                     check.setChecked(done);
                     name.setPaintFlags(done ? name.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG
                             : name.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG);
-                    name.setTextColor(done ? 0xffa3b7ca : 0xfff4f8ff);
+                    name.setTextColor(done ? CardColors.COMPLETED : CardColors.TEXT);
                     String value = item.optString("due");
                     if (!value.isEmpty()) due.setText(tasks ? value : ReminderTime.label(value, java.time.ZonedDateTime.now()));
                     line.setContentDescription((done ? "Completed, " : "Incomplete, ") + name.getText()
@@ -339,16 +414,17 @@ final class DashboardFeed extends ScrollView {
             LinearLayout now = row();
             LinearLayout info = new LinearLayout(getContext());
             info.setOrientation(VERTICAL);
-            TextView temp = label(card.optString("temperature"), 55, 600, 0xfff4f8ff);
+            TextView temp = label(card.optString("temperature"), 55, 600, CardColors.TEXT);
             temp.setSingleLine();
             temp.setAutoSizeTextTypeUniformWithConfiguration(26, 55, 2, android.util.TypedValue.COMPLEX_UNIT_SP);
             info.addView(temp, new LinearLayout.LayoutParams(-1, dp(98)));
-            info.addView(label(card.optString("condition"), 25, 550, 0xffe9f2ff));
+            info.addView(label(card.optString("condition"), 25, BODY_WEIGHT, CardColors.TEXT));
             now.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
             now.addView(graphic, new LinearLayout.LayoutParams(dp(218), dp(164)));
             addView(now);
             JSONArray days = card.optJSONArray("forecast");
             if (days == null) return;
+            extraStart = getChildCount();
             divider();
             LinearLayout forecast = row();
             forecast.setPadding(0, dp(16), 0, 0);
@@ -357,8 +433,8 @@ final class DashboardFeed extends ScrollView {
                 LinearLayout column = new LinearLayout(getContext());
                 column.setOrientation(VERTICAL);
                 column.setGravity(Gravity.CENTER_HORIZONTAL);
-                column.addView(label(day.optString("day"), 20, 550, 0xffc2deff));
-                column.addView(label(day.optString("temperature"), 23, 650, 0xfff4f8ff));
+                column.addView(label(day.optString("day"), 20, BODY_WEIGHT, CardColors.DETAIL));
+                column.addView(label(day.optString("temperature"), 23, 500, CardColors.TEXT));
                 forecast.addView(column, new LinearLayout.LayoutParams(0, -2, 1));
             }
             addView(forecast);
@@ -389,7 +465,7 @@ final class DashboardFeed extends ScrollView {
                     if (image == null) {
                         imageId = null;
                         picture.setVisibility(GONE);
-                        addView(label("Image unavailable", 22, 500, 0xffd0deed));
+                        addView(label("Image unavailable", 22, BODY_WEIGHT, CardColors.DETAIL), indexOfChild(picture));
                         return;
                     }
                     picture.setImageDrawable(image);

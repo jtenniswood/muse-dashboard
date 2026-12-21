@@ -22,9 +22,9 @@ final class DashboardGraphic extends View {
     private final Path path = new Path();
     private final ValueAnimator animator = ValueAnimator.ofFloat(0, 1);
     private final LinearGradient sky = new LinearGradient(0, 42, 0, 190,
-            0xffb1e9ff, 0xff6499f7, Shader.TileMode.CLAMP);
+            0xff357bc1, 0xff174985, Shader.TileMode.CLAMP);
     private final LinearGradient sunshine = new LinearGradient(0, 50, 0, 170,
-            0xffffe89d, 0xffff9a47, Shader.TileMode.CLAMP);
+            CardColors.TEXT, CardColors.ACCENT, Shader.TileMode.CLAMP);
     private String kind;
     private boolean looping;
     private float phase;
@@ -93,21 +93,21 @@ final class DashboardGraphic extends View {
         if (looping) weather(c);
         else if ("progress".equals(kind)) {
             ink.setStyle(Paint.Style.STROKE);
-            ink.setColor(0xff364a60);
+            ink.setColor(CardColors.CONTROL);
             ink.setStrokeWidth(18);
             c.drawCircle(310, 110, 90, ink);
-            ink.setColor(0xff88e2cc);
+            ink.setColor(CardColors.ACCENT);
             c.drawArc(220, 20, 400, 200, -90, 3.6f * values[0] * progress, false, ink);
             ink.setStyle(Paint.Style.FILL);
             ink.setTextSize(44);
-            ink.setColor(0xfff2f7ff);
+            ink.setColor(CardColors.TEXT);
             c.drawText(labels[0] + "%", 310, 124, ink);
         } else chart(c, progress);
     }
 
     private void chart(Canvas c, float progress) {
         float step = 600f / values.length;
-        ink.setColor(0xff394b5e);
+        ink.setColor(CardColors.BORDER);
         ink.setStrokeWidth(1.5f);
         for (int y = 52; y <= 196; y += 48) c.drawLine(10, y, 610, y, ink);
         boolean line = "line".equals(kind);
@@ -119,21 +119,21 @@ final class DashboardGraphic extends View {
             ink.setStyle(Paint.Style.FILL);
             if (line) {
                 if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
-                ink.setColor(0xff94e4dc);
+                ink.setColor(CardColors.ACCENT);
                 c.drawCircle(x, y, 6, ink);
             } else {
                 ink.setShader(sky);
                 c.drawRoundRect(x - width, y, x + width, 196, 8, 8, ink);
                 ink.setShader(null);
             }
-            ink.setColor(0xffe6f1ff);
+            ink.setColor(CardColors.TEXT);
             ink.setTextSize(Math.min(28, (step - 4) / (labels[i].length() * .7f)));
             c.drawText(labels[i], x, y - 15, ink);
         }
         if (line) {
             ink.setStyle(Paint.Style.STROKE);
             ink.setStrokeWidth(4);
-            ink.setColor(0xff94e4dc);
+            ink.setColor(CardColors.ACCENT);
             c.drawPath(path, ink);
         }
     }
@@ -150,9 +150,9 @@ final class DashboardGraphic extends View {
             path.moveTo(15, -89);
             path.cubicTo(-125, -70, -82, 129, 83, 54);
             path.cubicTo(-5, 49, -28, -40, 15, -89);
-            ink.setColor(0xffffe6ab);
+            ink.setColor(CardColors.DETAIL);
             c.drawPath(path, ink);
-            ink.setColor(0xffcddeff);
+            ink.setColor(CardColors.ACCENT);
             c.drawCircle(62, -48, 6, ink);
             c.drawCircle(87, -14, 3, ink);
             return;
@@ -161,7 +161,7 @@ final class DashboardGraphic extends View {
             c.save();
             c.translate(clear ? 310 : 266, clear ? 110 : 92);
             c.rotate(angle / 12);
-            ink.setColor(0xffffcc74);
+            ink.setColor(CardColors.DETAIL);
             ink.setStrokeWidth(9);
             for (int ray = 0; ray < 12; ray++) {
                 c.drawLine(0, 74, 0, 94, ink);
@@ -179,10 +179,10 @@ final class DashboardGraphic extends View {
             for (int i = -2; i <= 2; i++) {
                 float t = (phase * 5 + (i + 2) * .37f) % 1;
                 float x = i * 29 - 15 * t;
-                ink.setColor(0xff7bcfff);
+                ink.setColor(CardColors.ACCENT);
                 ink.setAlpha((int) (255 * Math.sin(t * Math.PI)));
                 if (snow) {
-                    ink.setColor(0xfff1f9ff);
+                    ink.setColor(CardColors.DETAIL);
                     ink.setAlpha((int) (255 * Math.sin(t * Math.PI)));
                     c.drawCircle(x, 144 + 65 * t, 6, ink);
                 } else c.drawLine(x, 135 + 60 * t, x - 4, 150 + 60 * t, ink);

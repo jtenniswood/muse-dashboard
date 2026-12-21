@@ -26,6 +26,11 @@ public final class DashboardTest extends Instrumentation {
         if (result.getBoolean("ok") != success) throw new AssertionError(name + " " + result);
     }
     private void check(boolean ok) { if (!ok) throw new AssertionError(); }
+    private double contrast(int text, int background) {
+        double a = android.graphics.Color.luminance(text);
+        double b = android.graphics.Color.luminance(background);
+        return (Math.max(a,b) + .05) / (Math.min(a,b) + .05);
+    }
     private TextView find(View view, String text) {
         if (view instanceof TextView && text.contentEquals(((TextView)view).getText())) return (TextView)view;
         if (view instanceof ViewGroup) {
@@ -36,6 +41,120 @@ public final class DashboardTest extends Instrumentation {
             }
         }
         return null;
+    }
+
+    private View tile(View root, String topic) {
+        return (View)find(root, topic).getParent().getParent();
+    }
+
+    private JSONArray orderedAt(long now) throws Exception {
+        return new JSONArray((String)cards.getClass().getMethod("orderedAt", long.class).invoke(cards, now));
+    }
+
+    private void checkPriorities(Context context) throws Exception {
+        Class<?> type = cards.getClass();
+        java.util.Map<?,?> specs = (java.util.Map<?,?>)type.getMethod("specs").invoke(cards);
+        for (String name : new String[]{"card","weather","calendar","emails","reminders","todos","graphic","image"}) {
+            JSONObject fields = ((JSONObject)specs.get("display.show_" + name)).getJSONObject("optional");
+            check(fields.has("priority") && fields.has("priority_seconds"));
+        }
+        check(specs.containsKey("display.set_priority"));
+        check((boolean)type.getMethod("clear").invoke(cards));
+        send("show_todos", "{topic:'Errands',items:[{text:'Bread',done:true}],priority:'low'}",true);
+        send("show_card", "{topic:'Train',body:'Platform 3',priority:'HIGH'}",true);
+        send("show_card", "{topic:'Notes',body:'One'}",true);
+        send("show_card", "{topic:'Updates',body:'Two'}",true);
+        send("set_priority", "{topic:' errands ',priority:'urgent',priority_seconds:900}",true);
+        long until = list().getJSONObject(3).getLong("priority_until");
+        JSONArray sorted = orderedAt(until - 1);
+        check(sorted.getJSONObject(0).getString("topic").equals("Errands"));
+        check(sorted.getJSONObject(1).getString("topic").equals("Train"));
+        check(sorted.getJSONObject(2).getString("topic").equals("Updates"));
+        check(sorted.getJSONObject(3).getString("topic").equals("Notes"));
+        check(orderedAt(until).getJSONObject(3).getString("topic").equals("Errands"));
+        send("show_todos", "{topic:'Errands',items:['Bread','Butter']}",true);
+        cards = type.getConstructor(Context.class).newInstance(context);
+        JSONObject updated = orderedAt(until - 1).getJSONObject(0);
+        check(updated.getLong("priority_until") == until);
+        check(updated.getJSONArray("items").getJSONObject(0).getBoolean("done"));
+        check(orderedAt(until).getJSONObject(3).getString("topic").equals("Errands"));
+        send("set_priority", "{topic:'Errands',priority:'normal'}",true);
+        check(orderedAt(System.currentTimeMillis()).getJSONObject(0).getString("topic").equals("Train"));
+        send("set_priority", "{topic:'Train',priority:'low'}",true);
+        check(orderedAt(System.currentTimeMillis()).getJSONObject(3).getString("body").equals("Platform 3"));
+        String before = list().toString();
+        send("set_priority", "{topic:'Missing',priority:'urgent'}",false);
+        send("set_priority", "{topic:'Train',priority:'top'}",false);
+        send("set_priority", "{topic:'Train',priority:'high',priority_seconds:1.5}",false);
+        send("show_card", "{topic:'Train',body:'bad',priority_seconds:30}",false);
+        send("show_card", "{topic:'Train',body:'bad',priority:'high',priority_seconds:0}",false);
+        check(before.equals(list().toString()));
+        check((boolean)type.getMethod("clear").invoke(cards));
+        send("show_card", "{topic:'Alert',body:'Act now',priority:'urgent'}",true);
+        for (int i=0;i<12;i++) send("show_card", "{topic:'Item"+i+"',body:'News'}",true);
+        check(list().length()==12 && orderedAt(System.currentTimeMillis()).getJSONObject(0).getString("topic").equals("Alert"));
+        check(list().getJSONObject(10).getString("topic").equals("Item1"));
+        send("show_card", "{topic:'Extra',body:'News',priority:'low'}",false);
+        send("clear_card","{}",true);
+        check(list().getJSONObject(0).getString("topic").equals("Item10"));
+    }
+
+    private void checkPreviews(View root, Method refresh, int w, int h) throws Exception {
+        View mail = tile(root, "New emails");
+        int height = mail.getHeight();
+        check(find(mail, "Lunch moved to noon.") != null);
+        TextView more = find(mail, "Show more");
+        check(more.getParent() == mail && more.getBottom() == height - mail.getPaddingBottom());
+        check(Math.abs(more.getLeft() + more.getRight() - mail.getWidth()) <= 1);
+        check(more.performClick());
+        root.measure(w,h);
+        root.layout(0,0,800,1280);
+        check(mail.getHeight() > height);
+        check(find(tile(root, "Weather"), "Show more").getVisibility() == View.VISIBLE);
+        check(find(tile(root, "Reminders"), "Show more").getVisibility() == View.GONE);
+        TextView less = find(mail, "Show less");
+        check(less.getBottom() == mail.getHeight() - mail.getPaddingBottom());
+        android.widget.ScrollView feed = (android.widget.ScrollView)((ViewGroup)root).getChildAt(0);
+        feed.scrollTo(0, 700);
+        check(less.performClick());
+        check(feed.getScrollY() == feed.getChildAt(0).getPaddingTop() + mail.getTop()
+                - feed.getVerticalFadingEdgeLength());
+        feed.scrollTo(0,0);
+        root.measure(w,h);
+        root.layout(0,0,800,1280);
+        check(mail.getHeight() == height);
+
+        send("show_reminders", "{topic:'Tasks',title:'Weekend errands',items:['One','Two','Three']}",true);
+        send("show_card", "{topic:'Notice',body:'First\\nSecond\\nThird\\nFourth'}",true);
+        refresh.invoke(root);
+        root.measure(w,h);
+        root.layout(0,0,800,1280);
+        View notice = tile(root, "Notice");
+        TextView body = find(notice, "First\nSecond\nThird\nFourth");
+        check(body.getMaxLines() == 3 && find(notice, "Show more").getVisibility() == View.VISIBLE);
+        check(find(notice, "Show more").performClick());
+        root.measure(w,h);
+        root.layout(0,0,800,1280);
+        check(body.getLineCount() == 4 && find(notice, "Show less").getVisibility() == View.VISIBLE);
+        check(find(root,"Tasks") == null);
+        View reminders = tile(root, "Weekend errands");
+        View third = (View)find(reminders, "Three").getParent().getParent();
+        check(third.getVisibility() == View.GONE);
+        check(find(reminders, "Show more").performClick());
+        check(third.getVisibility() == View.VISIBLE && third.performClick());
+        reminders = tile(root, "Weekend errands");
+        check(find(reminders, "Show less") != null && find(tile(root, "Notice"), "Show less") != null);
+        send("set_priority", "{topic:'Tasks',priority:'urgent'}",true);
+        refresh.invoke(root);
+        reminders = tile(root, "Weekend errands");
+        check(((ViewGroup)reminders.getParent()).indexOfChild(reminders) == 0);
+        check(find(reminders,"Show less") != null && find(root,"urgent") == null);
+        check(find(reminders, "Show less").performClick());
+        check(((View)find(reminders, "Three").getParent().getParent()).getVisibility() == View.GONE);
+        send("clear_card","{topic:'Notice'}",true);
+        TextView dismiss = find(reminders, "×");
+        check("Dismiss Weekend errands".contentEquals(dismiss.getContentDescription()));
+        check(dismiss.performClick() && find(root,"Weekend errands") == null);
     }
 
     // Use real release views but never draw test messages on the user's Home screen.
@@ -67,6 +186,10 @@ public final class DashboardTest extends Instrumentation {
                     ViewGroup scene = (ViewGroup)root;
                     android.widget.ScrollView feed = (android.widget.ScrollView)scene.getChildAt(0);
                     View avatar = scene.getChildAt(1);
+                    TextView greeting = (TextView)scene.getChildAt(2);
+                    float density = ctx.getResources().getDisplayMetrics().density;
+                    check(greeting.getY() >= 176 * density);
+                    check(avatar.getY() > greeting.getY() + greeting.getHeight());
                     // getHitRect ignores transforms on an unattached test view.
                     android.graphics.RectF bounds = new android.graphics.RectF(0, 0, avatar.getWidth(), avatar.getHeight());
                     avatar.getMatrix().mapRect(bounds);
@@ -77,17 +200,73 @@ public final class DashboardTest extends Instrumentation {
                     avatar.getMatrix().mapRect(bounds);
                     if (Math.abs(bounds.centerX()-400) > 1 || bounds.top <= 130 || bounds.width() < 140)
                         throw new AssertionError("Portrait "+bounds+" at "+feed.getScrollY());
-                    check(feed.isVerticalFadingEdgeEnabled() && feed.getVerticalFadingEdgeLength() >= 200);
+                    check(feed.isVerticalFadingEdgeEnabled());
+                    check(Math.abs(feed.getTop() - bounds.top) <= 1);
+                    int fadeEnd = feed.getTop() + feed.getVerticalFadingEdgeLength();
+                    check(fadeEnd >= bounds.bottom + 100 * density && fadeEnd <= bounds.bottom + 116 * density);
+                    ViewGroup stack = (ViewGroup)tile(root,"Reminders").getParent();
+                    java.util.Set<Integer> shades = new java.util.HashSet<>();
+                    for (int i=0;i<stack.getChildCount();i++) {
+                        android.graphics.drawable.GradientDrawable surface =
+                                (android.graphics.drawable.GradientDrawable)stack.getChildAt(i).getBackground();
+                        int blue = surface.getColor().getDefaultColor();
+                        check(android.graphics.Color.blue(blue) > android.graphics.Color.green(blue)
+                                && android.graphics.Color.green(blue) > android.graphics.Color.red(blue));
+                        check(contrast(0xff101d2b,blue) >= 8 && contrast(0xff102f51,blue) >= 7);
+                        shades.add(blue);
+                    }
+                    check(shades.size() == 8 && shades.contains(0xffbad5f0));
+                    for (String[] sample : new String[][]{{"Reminders","Pick up parcel"}, {"To-do","Buy apples"},
+                            {"New emails","Check in by 5pm."}, {"Weather","Snow"}, {"Family","Walk"}}) {
+                        String topic = sample[0];
+                        android.graphics.drawable.GradientDrawable card =
+                                (android.graphics.drawable.GradientDrawable)tile(root,topic).getBackground();
+                        int background = card.getColor().getDefaultColor();
+                        TextView title = find(root,topic);
+                        TextView body = find(root,sample[1]);
+                        int heading = title.getCurrentTextColor();
+                        check(heading == 0xff102f51 && body.getCurrentTextColor() == 0xff101d2b);
+                        check(title.getTypeface().getWeight() >= 600 && body.getTypeface().getWeight() == 400);
+                        check(contrast(body.getCurrentTextColor(), background) >= 8);
+                        check(contrast(heading, background) >= 7);
+                    }
+                    check(find(root,"Calendar") == null && find(root,"Family").isAccessibilityHeading());
+                    check(find(root,"Run") == null && find(root,"Weekly distance").isAccessibilityHeading());
+                    check(find(root,"Muse update") == null && find(root,"Travel").isAccessibilityHeading());
                     feed.scrollTo(0,0);
+                    Method callState = dashboard.getDeclaredMethod("callState", Runnable.class);
+                    callState.setAccessible(true);
+                    int[] returns = {0};
+                    callState.invoke(root, (Runnable)() -> returns[0]++);
+                    refresh.invoke(root);
+                    ViewGroup portrait = (ViewGroup)avatar;
+                    View headset = portrait.getChildAt(portrait.getChildCount() - 1);
+                    check(headset.getVisibility() == View.VISIBLE);
+                    check(find(root,"Switch back to Muse").performClick());
+                    check(avatar.performClick() && returns[0] == 2);
+                    callState.invoke(root, (Object)null);
+                    check(headset.getVisibility() == View.GONE);
                     TextView message = find(root,"Read this");
                     check(message != null && message.performClick());
-                    TextView greeting = find(root,"Say 'Hey Muse' to get started");
-                    check(greeting != null && !greeting.isClickable());
+                    check(!greeting.isClickable() && (greeting.getText().toString().startsWith("Good ")
+                            || greeting.getText().toString().startsWith("Say ")));
+                    root.measure(w,h);
+                    root.layout(0,0,800,1280);
+                    check(greeting.getY() >= 216 * density);
+                    check(greeting.getTextSize() >= 29 * ctx.getResources().getDisplayMetrics().scaledDensity);
+                    check(greeting.getLayout().getEllipsisCount(0) == 0);
                     check(find(root,"Check in by 5pm.") != null);
+                    checkPreviews(root,refresh,w,h);
                 } finally { close.invoke(root); }
             } catch (Throwable t) { error.set(t); }
         });
         if (error.get() != null) throw error.get();
+    }
+
+    private String bubbleText(long now, boolean dismissible) throws Exception {
+        Object entry = cards.getClass().getMethod("bubbleAt",long.class).invoke(cards,now);
+        check(dismissible == (boolean)entry.getClass().getMethod("getDismissible").invoke(entry));
+        return (String)entry.getClass().getMethod("getText").invoke(entry);
     }
 
     private void checkReminderTime() throws Exception {
@@ -128,59 +307,66 @@ public final class DashboardTest extends Instrumentation {
             current = type.getMethod("current");
             run = type.getMethod("run", String.class, JSONObject.class);
             check(list().length() == 1);
-            Method bubble = type.getMethod("bubble");
+            Method greetingAt = type.getMethod("greetingAt",long.class);
+            for (int h = 0; h < 24; h++) {
+                long stamp = ZonedDateTime.now().withHour(h).toInstant().toEpochMilli();
+                String expected = h < 5 || h >= 18 ? "Good Evening" : h < 12 ? "Good Morning" : "Good Afternoon";
+                check(expected.equals(greetingAt.invoke(cards, stamp)));
+            }
             send("show_bubble", "{text:'Your train is on time'}",true);
-            check("Your train is on time".equals(bubble.invoke(cards)));
+            check("Your train is on time".equals(bubbleText(System.currentTimeMillis(),true)));
             send("show_bubble", "{text:' ',seconds:60}",false);
             send("show_bubble", "{text:'Hello',seconds:3}",false);
             send("clear_bubble","{}",true);
-            check(bubble.invoke(cards) == null);
+            bubbleText(System.currentTimeMillis(),false);
             send("show_bubble", "{text:'Hello',seconds:5}",true);
             ctx.getSharedPreferences("muse_display", 0).edit().putLong("bubble_until",1L).commit();
-            check(bubble.invoke(cards) == null && list().length()==1);
-            Method at = type.getMethod("bubbleAt",long.class,boolean.class);
+            bubbleText(System.currentTimeMillis(),false);
+            check(list().length()==1);
             send("show_bubble","{slot:3,text:'Third'}",true);
             send("show_bubble","{slot:1,text:'First'}",true);
             send("show_bubble","{slot:5,text:'Overflow'}",false);
             send("clear_bubble","{slot:1.5}",false);
             long base = System.currentTimeMillis()+1500;
-            check("First".equals(at.invoke(cards, base, true)));
-            check("Third".equals(at.invoke(cards, base+8000, true)));
-            check(at.invoke(cards, base+16000, true) == null);
-            check("First".equals(at.invoke(cards, base+24000, true)));
-            check("First".equals(at.invoke(cards, base+16000, false)));
+            check("First".equals(bubbleText(base, true)));
+            check("Third".equals(bubbleText(base+8000, true)));
+            check(bubbleText(base+16000, false).startsWith("Say "));
+            check(bubbleText(base+24000, false).startsWith("Good "));
+            check("First".equals(bubbleText(base+32000, true)));
             Method dismissBubble = type.getMethod("dismissBubble",String.class);
             send("show_bubble","{slot:1,text:'Replacement'}",true);
             check(!(boolean)dismissBubble.invoke(cards,"First"));
-            check("Replacement".equals(bubble.invoke(cards)));
+            check("Replacement".equals(bubbleText(System.currentTimeMillis(),true)));
             check((boolean)dismissBubble.invoke(cards,"Replacement"));
-            check("Third".equals(bubble.invoke(cards)));
+            check("Third".equals(bubbleText(System.currentTimeMillis(),true)));
             send("show_bubble","{slot:1,text:'Clear me'}",true);
             send("clear_bubble","{slot:1}",true);
-            check("Third".equals(bubble.invoke(cards)));
+            check("Third".equals(bubbleText(System.currentTimeMillis(),true)));
             send("show_bubble","{text:'Short',seconds:5}",true);
-            check("Third".equals(at.invoke(cards, base+5000, true)));
+            check("Third".equals(bubbleText(base+5000, true)));
             send("clear_bubble","{}",true);
             for(int i=1;i<=5;i++) send("show_bubble","{text:'News"+i+"'}",true);
-            for(int i=0;i<4;i++) check(("News"+(5-i)).equals(at.invoke(cards, base+i*8000, true)));
-            check(at.invoke(cards,base+32000,true)==null);
+            for(int i=0;i<4;i++) check(("News"+(5-i)).equals(bubbleText(base+i*8000, true)));
+            check(bubbleText(base+32000,false).startsWith("Say "));
+            check(bubbleText(base+40000,false).startsWith("Good "));
             send("clear_bubble","{}",true);
             send("show_graphic", "{topic:'Weather',graphic:'rain'}",true);
             send("show_card", "{topic:'reminder',body:'two'}",true);
             check(list().length()==2 && list().getJSONObject(0).getString("body").equals("two"));
             send("show_graphic", "{topic:'Run',graphic:'progress',values:[101]}",false);
-            send("show_graphic", "{topic:'Run',graphic:'bars',values:[10,30,20]}",true);
+            send("show_graphic", "{topic:'Run',title:'Weekly distance',graphic:'bars',values:[10,30,20]}",true);
             send("show_image", "{topic:'Run',data:'invalid'}",false);
             check(list().getJSONObject(0).getString("graphic").equals("bars"));
             // Two-frame GIF, two colours, one pixel, no external network requests.
-            send("show_image","{topic:'Icon',data:'R0lGODlhAQABAIAAAAAAAP///yH5BAAKAAAALAAAAAABAAEAAAICRAEAIfkEAAoAAAAsAAAAAAEAAQAAAgJMAQA7'}",true);
+            String icon = "{topic:'Icon',data:'R0lGODlhAQABAIAAAAAAAP///yH5BAAKAAAALAAAAAABAAEAAAICRAEAIfkEAAoAAAAsAAAAAAEAAQAAAgJMAQA7'}";
+            send("show_image",icon,true);
             String id = list().getJSONObject(0).getString("image");
             check(type.getMethod("loadImage",String.class).invoke(cards,id) instanceof AnimatedImageDrawable);
             send("clear_card", "{topic:'Icon'}",true);
             check(type.getMethod("loadImage",String.class).invoke(cards,id)==null);
             send("clear_card", "{topic:'Weather'}",true);
             check(list().length()==2);
-            send("show_calendar", "{events:[{day:'Wed',time:'11:00',text:'Walk'}]}", true);
+            send("show_calendar", "{title:'Family',events:[{day:'Wed',time:'11:00',text:'Walk'}]}", true);
             send("show_calendar", "{events:[{day:'Wed'}]}", false);
             send("show_weather", "{temperature:'9°C',condition:'Snow',icon:'snow',forecast:[{day:'Fri',temperature:'8°C'}]}", true);
             checkReminderTime();
@@ -196,9 +382,13 @@ public final class DashboardTest extends Instrumentation {
             send("show_todos", "{items:[{text:'Buy apples',done:false}]}",true);
             check(!list().getJSONObject(0).getJSONArray("items").getJSONObject(0).getBoolean("done"));
             check(list().length()==6);
+            send("show_image",icon,true);
+            send("show_card","{title:'Travel',body:'Train is on time'}",true);
             send("show_emails","{emails:[{sender:'Jo',summary:'Check in by 5pm.',time:'Now',preview:'Private raw text'},{sender:'Pat',summary:'Lunch moved to noon.'}]}",true);
             check(list().getJSONObject(0).getString("topic").equals("New emails"));
             checkDashboard(ctx);
+            send("clear_card","{topic:'Icon'}",true);
+            send("clear_card","{topic:'Travel'}",true);
             check(!list().getJSONObject(0).getJSONArray("emails").getJSONObject(0).has("preview"));
             send("show_emails","{emails:[{sender:'Jo',subject:'Hello',preview:'Raw'}]}",false);
             send("show_emails","{emails:[{sender:'Jo',summary:'  '}]}",false);
@@ -210,7 +400,8 @@ public final class DashboardTest extends Instrumentation {
             check(list().length()==6);
             for(int i=0;i<14;i++) send("show_card", "{topic:'test"+i+"',body:'body'}",true);
             check(list().length()==12 && list().getJSONObject(11).getString("topic").equals("test2"));
-            results.putString("stream","PASS: relative times, portrait spacing, scroll, fade, real bubble tap and summary views, bubble slots, rotation, expiry and clearing, migration, topics, charts, GIF, email summaries, calendar, weather, reminders, checklist persistence, stale taps, dismissal and limit.\n");
+            checkPriorities(ctx);
+            results.putString("stream","PASS: Muse priorities, expiry, capacity, card previews, independent expansion, local greetings, headset, call return and bubble restoration, relative times, portrait spacing, scroll, fade, real bubble tap and summary views, bubble slots, rotation, expiry and clearing, migration, topics, charts, GIF, email summaries, calendar, weather, reminders, checklist persistence, stale taps, dismissal and limit.\n");
             finish(Activity.RESULT_OK,results);
         } catch (Throwable t) {
             results.putString("stream","FAIL: "+android.util.Log.getStackTraceString(t)+"\n");
