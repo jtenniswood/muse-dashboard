@@ -83,6 +83,10 @@ public final class DashboardTest extends Instrumentation {
                     check(message != null && message.performClick());
                     TextView greeting = find(root,"Say 'Hey Muse' to get started");
                     check(greeting != null && !greeting.isClickable());
+                    root.measure(w,h);
+                    root.layout(0,0,800,1280);
+                    check(greeting.getTextSize() >= 29 * ctx.getResources().getDisplayMetrics().scaledDensity);
+                    check(greeting.getLayout().getEllipsisCount(0) == 0);
                     check(find(root,"Check in by 5pm.") != null);
                 } finally { close.invoke(root); }
             } catch (Throwable t) { error.set(t); }

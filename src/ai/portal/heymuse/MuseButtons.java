@@ -30,17 +30,12 @@ public final class MuseButtons extends AccessibilityService {
     private long deadline;
     private long absentSince;
     private boolean sawCall;
-    private CallDashboard dashboard;
-    private long lastLiveScreen;
-    private long showCardsUntil;
-    private long lastHomeRequest;
     static MuseButtons connected;
     static String status = "Accessibility service ready.";
 
     @Override protected void onServiceConnected() {
         connected = this;
         audio = getSystemService(AudioManager.class);
-        dashboard = new CallDashboard(this);
         status = "Accessibility service ready.";
         // Android can reconnect us before it finishes destroying the old listener.
         handler.postDelayed(() -> {
@@ -70,22 +65,25 @@ public final class MuseButtons extends AccessibilityService {
         poll();
     }
 
-    // The Portal mutes background audio. Only resume an existing call for an explicit Home
-    // request, never press Call again or retry the transition from a timer.
-    void homeDuringCall() {
-        long now = SystemClock.elapsedRealtime();
-        if (phase != Phase.WATCHING || lastLiveScreen == 0 || now - lastLiveScreen > 1500
-                || now - lastHomeRequest < 2500 || !WakeService.callUsingMicrophone(audio)) return;
+    // Only report an observed call with a current recording session. Audio mode can linger
+    // after Muse disconnects. Never press the Call button when returning to an existing call.
+    String currentCallLabel() {
+        if (phase != Phase.WATCHING || !sawCall) return null;
+        for (android.media.AudioRecordingConfiguration recording : audio.getActiveRecordingConfigurations()) {
+            if (recording.getClientAudioSource() == android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION)
+                return recording.isClientSilenced() ? "Mic paused" : "Live call";
+        }
+        return null;
+    }
+
+    void resumeCall() {
+        if (currentCallLabel() == null) return;
         Intent launch = getPackageManager().getLaunchIntentForPackage(MUSE);
         if (launch == null) return;
-        lastHomeRequest = now;
-        lastLiveScreen = 0;
-        showCardsUntil = now + 3000;
         try {
-            startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION));
+            startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (RuntimeException error) {
-            showCardsUntil = 0;
-            android.util.Log.w("HeyMuseHelper", "Could not show in-call Home", error);
+            Toast.makeText(this, "Could not return to Muse", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -98,13 +96,6 @@ public final class MuseButtons extends AccessibilityService {
             boolean inMuse = root != null && TextUtils.equals(MUSE, root.getPackageName());
             boolean inCall = inMuse && findButton(root, END, "", false);
             boolean recording = WakeService.callUsingMicrophone(audio);
-            if (inCall && recording) {
-                lastLiveScreen = now;
-                dashboard.show(now < showCardsUntil);
-                showCardsUntil = 0;
-            } else {
-                dashboard.hide();
-            }
             if (phase == Phase.OPENING) {
                 if (inCall || (inMuse && findButton(root, CALL, configuredButton(), true))) {
                     phase = Phase.WATCHING;
@@ -188,8 +179,7 @@ public final class MuseButtons extends AccessibilityService {
 
     private void finishAttempt(String message, boolean returnToHelper) {
         phase = Phase.IDLE;
-        dashboard.hide();
-        lastLiveScreen = showCardsUntil = 0;
+        sawCall = false;
         handler.removeCallbacks(tick);
         status = message;
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
@@ -227,13 +217,10 @@ public final class MuseButtons extends AccessibilityService {
         }
     }
 
-    @Override public void onInterrupt() {
-        if (dashboard != null) dashboard.hide();
-    }
+    @Override public void onInterrupt() {}
 
     @Override public boolean onUnbind(Intent intent) {
         phase = Phase.IDLE;
-        if (dashboard != null) dashboard.hide();
         handler.removeCallbacksAndMessages(null);
         onFinished = null;
         if (connected == this) {

@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** The same live cards and scroll behavior on Home and in the in-call panel. */
+/** Scrollable Home cards with a fading top edge. */
 final class DashboardFeed extends ScrollView {
     private final HomeCards cards;
     private final Typeface font;

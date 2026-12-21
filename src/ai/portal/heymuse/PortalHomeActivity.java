@@ -89,6 +89,7 @@ public final class PortalHomeActivity extends Activity {
     private String lastPairingStatus;
     private Button homeTab;
     private Button appsTab;
+    private Button callStatus;
     private MuseDashboard homeScene;
     private boolean homeSelected;
     private boolean dimmed;
@@ -106,7 +107,6 @@ public final class PortalHomeActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (state == null) checkCallHome(getIntent());
         getWindow().setStatusBarColor(BACKGROUND);
         getWindow().setNavigationBarColor(BACKGROUND);
         font = Typeface.createFromAsset(getAssets(), "Inter.ttf");
@@ -138,6 +138,12 @@ public final class PortalHomeActivity extends Activity {
         appsBounds.leftMargin = dp(16);
         tabs.addView(appsTab, appsBounds);
 
+        callStatus = editorButton("Live call", () -> {
+            if (MuseButtons.connected != null) MuseButtons.connected.resumeCall();
+        });
+        callStatus.setVisibility(View.GONE);
+        callStatus.setBackground(shape(CardColors.TOP, CardColors.BORDER, 28));
+        header.addView(callStatus);
         TextClock clock = new TextClock(this);
         clock.setFormat12Hour("h:mm a");
         clock.setFormat24Hour("HH:mm");
@@ -196,6 +202,10 @@ public final class PortalHomeActivity extends Activity {
     }
 
     private void startMuseCall() {
+        if (MuseButtons.connected != null && MuseButtons.connected.currentCallLabel() != null) {
+            MuseButtons.connected.resumeCall();
+            return;
+        }
         WakeService listener = WakeService.running;
         if (WakeService.enabled(this) && listener != null) {
             listener.openCall();
@@ -350,16 +360,9 @@ public final class PortalHomeActivity extends Activity {
         super.onSaveInstanceState(state);
     }
 
-    private void checkCallHome(Intent intent) {
-        if (intent.hasCategory(Intent.CATEGORY_HOME) && MuseButtons.connected != null) {
-            MuseButtons.connected.homeDuringCall();
-        }
-    }
-
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        checkCallHome(intent);
         if (intent.getBooleanExtra(SHOW_APPS, false)) {
             setEditing(false);
             selectHome(false);
@@ -482,6 +485,10 @@ public final class PortalHomeActivity extends Activity {
         boolean listening = listener != null && listener.isListening();
         boolean enabled = WakeService.enabled(this);
         String status = listening ? "Listening" : enabled ? "Paused" : "Off";
+        String label = MuseButtons.connected == null ? null : MuseButtons.connected.currentCallLabel();
+        callStatus.setVisibility(label == null ? View.GONE : View.VISIBLE);
+        if (label != null && !TextUtils.equals(label, callStatus.getText())) callStatus.setText(label);
+        callStatus.setContentDescription(label == null ? null : label + ". Return to Muse");
         homeScene.listening(listening, status);
         homeScene.refresh();
         refreshPairingCard();

@@ -1,6 +1,6 @@
 package ai.portal.heymuse;
 
-/** Shared by Home cards, the in-call preview and native charts. */
+/** Shared by Home cards, call status and native charts. */
 final class CardColors {
     private CardColors() {}
     static final int TOP = 0xff173962;
