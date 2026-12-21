@@ -321,7 +321,7 @@ public final class PortalHomeActivity extends Activity {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(shape(CardColors.SURFACE, Color.TRANSPARENT, 30));
         card.setPadding(dp(36), dp(28), dp(36), dp(34));
-        TextView source = text(label, 29, 650, CardColors.ACCENT);
+        TextView source = text(label, 29, 650, CardColors.DETAIL);
         source.setPadding(0, dp(8), 0, dp(12));
         LinearLayout.LayoutParams sourceBounds = new LinearLayout.LayoutParams(-1, -2);
         sourceBounds.bottomMargin = dp(10);

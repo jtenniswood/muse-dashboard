@@ -3,23 +3,24 @@ package ai.portal.heymuse;
 /** Shared by Home cards and native charts. */
 final class CardColors {
     private CardColors() {}
-    static final int SURFACE = 0xff143258;
-    static final int BORDER = 0xff325984;
-    static final int BADGE = 0xff205794;
+    static final int SURFACE = 0xff433d37;
+    static final int BORDER = 0x32fff5e5;
+    static final int BADGE = 0x40fff5e5;
     static final int ACCENT = 0xff96ccff;
-    static final int MUTED = 0x8cdeecff;
-    static final int CONTROL = 0x23ffffff;
-    static final int DETAIL = 0xffc5e2ff;
-    static final int TEXT = 0xfff6faff;
+    static final int MUTED = 0x90fff5e5;
+    static final int CONTROL = 0x23fff5e5;
+    static final int DETAIL = 0xfff3e2cc;
+    static final int TEXT = 0xfffffbf6;
+    static final int COMPLETED = 0xffccc1b6;
 
-    static int surface(String type, String graphic) {
+    static int surface(String type) {
         switch (type) {
-            case "reminders": return 0xff49304e;
-            case "todos": return 0xff124346;
-            case "calendar": return 0xff303563;
-            case "emails": return 0xff2d405a;
-            case "weather": return 0xff144269;
-            default: return "progress".equals(graphic) ? 0xff1b3e50 : SURFACE;
+            case "reminders": return 0xff544237;
+            case "todos": return 0xff49463c;
+            case "calendar": return 0xff503f3b;
+            case "emails": return 0xff403c39;
+            case "weather": return 0xff474440;
+            default: return SURFACE;
         }
     }
 }

@@ -135,9 +135,10 @@ public final class DashboardTest extends Instrumentation {
                     avatar.getMatrix().mapRect(bounds);
                     if (Math.abs(bounds.centerX()-400) > 1 || bounds.top <= 130 || bounds.width() < 140)
                         throw new AssertionError("Portrait "+bounds+" at "+feed.getScrollY());
-                    check(feed.isVerticalFadingEdgeEnabled() && feed.getVerticalFadingEdgeLength() > 0
-                            && feed.getVerticalFadingEdgeLength() <= 80 * density);
-                    check(Math.abs(feed.getTop() - bounds.bottom) <= 1);
+                    check(feed.isVerticalFadingEdgeEnabled());
+                    check(Math.abs(feed.getTop() - bounds.centerY()) <= 1);
+                    int fadeEnd = feed.getTop() + feed.getVerticalFadingEdgeLength();
+                    check(fadeEnd >= bounds.bottom + 70 * density && fadeEnd <= bounds.bottom + 90 * density);
                     java.util.Set<Integer> surfaces = new java.util.HashSet<>();
                     int heading = find(root,"Reminders").getCurrentTextColor();
                     for (String topic : new String[]{"Reminders", "To-do", "New emails", "Weather", "Calendar"}) {

@@ -46,7 +46,7 @@ final class DashboardFeed extends ScrollView {
         this.font = font;
         this.cards = cards;
         setVerticalFadingEdgeEnabled(true);
-        setFadingEdgeLength(dp(76));
+        setFadingEdgeLength(dp(152));
         setVerticalScrollBarEnabled(false);
         LinearLayout page = new LinearLayout(context);
         page.setOrientation(LinearLayout.VERTICAL);
@@ -139,7 +139,7 @@ final class DashboardFeed extends ScrollView {
             super(DashboardFeed.this.getContext());
             setOrientation(VERTICAL);
             GradientDrawable surface = new GradientDrawable();
-            surface.setColor(CardColors.surface(card.optString("type"), card.optString("graphic")));
+            surface.setColor(CardColors.surface(card.optString("type")));
             surface.setCornerRadius(dp(30));
             setBackground(surface);
             setPadding(dp(36), dp(28), dp(36), dp(34));
@@ -273,7 +273,7 @@ final class DashboardFeed extends ScrollView {
 
         private void divider() {
             View rule = new View(getContext());
-            rule.setBackgroundColor(0x308ac8ff);
+            rule.setBackgroundColor(CardColors.BORDER);
             addView(rule, new LinearLayout.LayoutParams(-1, dp(1)));
         }
 
@@ -394,7 +394,7 @@ final class DashboardFeed extends ScrollView {
                     check.setChecked(done);
                     name.setPaintFlags(done ? name.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG
                             : name.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG);
-                    name.setTextColor(done ? 0xffa3b7ca : CardColors.TEXT);
+                    name.setTextColor(done ? CardColors.COMPLETED : CardColors.TEXT);
                     String value = item.optString("due");
                     if (!value.isEmpty()) due.setText(tasks ? value : ReminderTime.label(value, java.time.ZonedDateTime.now()));
                     line.setContentDescription((done ? "Completed, " : "Incomplete, ") + name.getText()
