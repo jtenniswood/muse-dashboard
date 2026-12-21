@@ -201,9 +201,9 @@ public final class DashboardTest extends Instrumentation {
                     if (Math.abs(bounds.centerX()-400) > 1 || bounds.top <= 130 || bounds.width() < 140)
                         throw new AssertionError("Portrait "+bounds+" at "+feed.getScrollY());
                     check(feed.isVerticalFadingEdgeEnabled());
-                    check(Math.abs(feed.getTop() - bounds.centerY()) <= 1);
+                    check(Math.abs(feed.getTop() - bounds.top) <= 1);
                     int fadeEnd = feed.getTop() + feed.getVerticalFadingEdgeLength();
-                    check(fadeEnd >= bounds.bottom + 70 * density && fadeEnd <= bounds.bottom + 90 * density);
+                    check(fadeEnd >= bounds.bottom + 100 * density && fadeEnd <= bounds.bottom + 116 * density);
                     ViewGroup stack = (ViewGroup)tile(root,"Reminders").getParent();
                     java.util.Set<Integer> shades = new java.util.HashSet<>();
                     for (int i=0;i<stack.getChildCount();i++) {

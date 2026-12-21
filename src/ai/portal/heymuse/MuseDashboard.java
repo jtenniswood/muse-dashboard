@@ -62,9 +62,10 @@ final class MuseDashboard extends FrameLayout {
         int cardsTop = portraitTop + diameter + dp(shortScreen ? 56 : 100);
         // Finish shrinking before the first card scrolls behind the portrait.
         collapseDistance = cardsTop - dp(174);
-        // Let the cards fade behind the lower half of the docked portrait.
-        int fadeTop = dp(DOCK_CENTER_DP);
+        // Fade across the whole docked portrait and ease into the card below it.
+        int fadeTop = dp(DOCK_CENTER_DP - DOCK_RADIUS_DP);
         feed = new DashboardFeed(context, font, cards, cardsTop - fadeTop, pairingCard);
+        feed.setFadingEdgeLength(dp(2 * DOCK_RADIUS_DP + 108));
         LayoutParams bounds = new LayoutParams(-1, -1);
         bounds.topMargin = inset + fadeTop;
         addView(feed, bounds);

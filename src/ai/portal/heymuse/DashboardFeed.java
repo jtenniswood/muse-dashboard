@@ -47,7 +47,6 @@ final class DashboardFeed extends ScrollView {
         this.font = font;
         this.cards = cards;
         setVerticalFadingEdgeEnabled(true);
-        setFadingEdgeLength(dp(152));
         setVerticalScrollBarEnabled(false);
         LinearLayout page = new LinearLayout(context);
         page.setOrientation(LinearLayout.VERTICAL);
