@@ -20,3 +20,5 @@ The public build uses an original speech bubble icon. When paired, the launcher 
 The headset portrait in `assets/call-portrait.png` was generated for this project from a character reference. It is separate from the Muse app and its downloaded avatars.
 
 The Apache 2.0 license for the components listed above is included in LICENSE-Apache-2.0.txt.
+
+The separate browser installer uses [Tango ADB](https://github.com/yume-chan/ya-webadb) and its WebUSB transport under the MIT license. The build includes the bundled modules’ license notices in the installer footer. The offline QR helper includes its own license.

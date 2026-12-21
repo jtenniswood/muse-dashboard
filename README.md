@@ -6,6 +6,24 @@ The launcher works alongside the official Muse app. It listens for “Hey Muse�
 
 ## Getting started
 
+### USB installer preview
+
+If you have the **Muse Dashboard USB** HTML file, you can install the launcher without Android Studio, a terminal or a separate APK. Use a trusted copy. The file includes the signed dashboard, USB setup and an offline pairing QR helper. The official Muse app is separate.
+
+1. Open the downloaded HTML file directly in desktop Chrome or Edge. Use a powered, awake Portal with **ADB enabled** and a USB data cable.
+2. Click **Choose Portal**, select your Portal and approve USB debugging on its screen. Leave **Always allow** off. The installer checks compatibility before offering changes.
+3. Review the Home option and optional **Hey Muse calls** setting. Click **Install dashboard**. Wait for confirmation before unplugging.
+4. If you chose calls, sign in to the official Muse app on the Portal. Tap **Start listening** on the Portal and approve microphone access. For cards and the avatar, [pair with Muse](#send-information-to-portal-home).
+5. Click **Finish & disconnect**. Turn USB debugging off when done.
+
+The installer targets Meta or Facebook touchscreen Portals with 64-bit ARM, Android 10 or newer, the owner profile and the stock Portal launcher. Hardware checks have been run on Portal Mini. Other models remain unverified. Portal TV and devices running Android 9 are unsupported.
+
+To go back, **Undo Home change** restores the previous launcher during setup. Later you can reconnect, choose **Restore original Portal Home** and confirm. This keeps Dashboard, pairing and voice settings. Stop listening separately in Launcher settings if needed.
+
+See [USB setup and troubleshooting](setup/usb/README.md) for compatibility, signing, installation from source and test instructions.
+
+### Manual installation
+
 1. [Build the Android app](#build) and install the APK with `adb install -r /path/to/Hey-Muse-Helper.apk`.
 2. [Test voice calls](#first-test-on-the-portal) with the official Muse app signed in.
 3. [Pair the dashboard](#send-information-to-portal-home) to receive cards and the avatar from your account.
@@ -56,7 +74,7 @@ The helper remembers whether listening is enabled. The helper does not open itse
 
 The Home tab shows a setup card until the Portal is paired. Scan its QR with your phone to open the official SDK token page, or tap **Open pairing setup** on the Portal to go straight to Bluetooth pairing. After pairing, the dashboard can receive a separate card for each topic.
 
-1. Open [Muse-Pairing-QR.html](setup/Muse-Pairing-QR.html) in a browser on your Mac and paste a [Muse Gadget SDK token](https://gadgets.muse.ai/settings/sdk-tokens). The file works offline. The code contains your token, so keep it private.
+1. In the USB installer's final step, choose **Pair using your phone → Open offline QR helper**, or open [Muse-Pairing-QR.html](setup/Muse-Pairing-QR.html) on your computer. Paste a [Muse Gadget SDK token](https://gadgets.muse.ai/settings/sdk-tokens). The file works offline. The code contains your token, so keep it private.
 2. On the Portal, open **Launcher settings → Muse display → Bluetooth pairing → Scan setup QR** and hold the Mac screen in front of its camera. A successful scan starts Bluetooth pairing. You can also enter the token manually and tap **Start Bluetooth pairing**. On your phone, open the Muse app and go to **Settings → Devices → Developer mode**. Enable **Allow community devices**, tap **Add Device**, and select the `MuseGadget…` name shown on the Portal. If offered, choose **Use current connection** so the Portal stays on its existing network.
 3. When the Portal says it is connected, ask Muse to “Show ‘Dinner at 7’ on Portal Home.” Use the Home tab to see the card. Use the × on a card to dismiss just that topic.
 

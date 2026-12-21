@@ -29,3 +29,6 @@ muse-deps/
 .idea/
 __pycache__/
 .DS_Store
+node_modules/
+*.password
+setup/usb/dist/
