@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ai.portal.heymuse.dashboardtest">
+  <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="29"/>
+  <application android:hasCode="true"/>
+  <instrumentation android:name=".DashboardTest" android:targetPackage="ai.portal.heymuse.dashboardtest"/>
+</manifest>

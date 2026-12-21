@@ -1,0 +1,31 @@
+# Secrets, local setup and private artwork
+.env
+.env.*
+*.keystore
+*.jks
+*.p12
+*.pem
+*.key
+local.properties
+assets/jolly-home-portrait.png
+res/mipmap-*/hey_muse.png
+
+# Build products and local dependencies
+*.apk
+*.aab
+*.idsig
+*.aar
+*.jar
+*.class
+*.dex
+*.log
+*.zip
+*.mp4
+build/
+out/
+dependencies/
+muse-deps/
+.gradle/
+.idea/
+__pycache__/
+.DS_Store

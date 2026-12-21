@@ -1,0 +1,220 @@
+package ai.portal.heymuse.dashboardtest;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.graphics.drawable.AnimatedImageDrawable;
+import android.os.Bundle;
+import android.graphics.Typeface;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+import java.lang.reflect.Constructor;
+import java.util.concurrent.atomic.AtomicReference;
+import android.content.Context;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.lang.reflect.Method;
+import java.time.ZonedDateTime;
+
+/** Standalone test package using the actual release DEX and its own private storage. */
+public final class DashboardTest extends Instrumentation {
+    private Object cards;
+    private Method current,run;
+    private JSONArray list() throws Exception { return new JSONArray((String) current.invoke(cards)); }
+    private void send(String name, String params, boolean success) throws Exception {
+        JSONObject result = (JSONObject) run.invoke(cards, "display."+name, new JSONObject(params));
+        if (result.getBoolean("ok") != success) throw new AssertionError(name + " " + result);
+    }
+    private void check(boolean ok) { if (!ok) throw new AssertionError(); }
+    private TextView find(View view, String text) {
+        if (view instanceof TextView && text.contentEquals(((TextView)view).getText())) return (TextView)view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup)view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                TextView match = find(group.getChildAt(i), text);
+                if (match != null) return match;
+            }
+        }
+        return null;
+    }
+
+    // Use real release views but never draw test messages on the user's Home screen.
+    private void checkDashboard(Context ctx) throws Throwable {
+        AtomicReference<Throwable> error = new AtomicReference<>();
+        runOnMainSync(() -> {
+            try {
+                Class<?> dashboard = Class.forName("ai.portal.heymuse.MuseDashboard");
+                Constructor<?> make = dashboard.getDeclaredConstructor(Context.class, Typeface.class,
+                        View.class, Runnable.class);
+                make.setAccessible(true);
+                Runnable noCall = () -> { throw new AssertionError("Unexpected call"); };
+                View root = (View)make.newInstance(ctx, Typeface.DEFAULT, new View(ctx), noCall);
+                Method refresh = dashboard.getDeclaredMethod("refresh");
+                refresh.setAccessible(true);
+                Method close = dashboard.getDeclaredMethod("close");
+                close.setAccessible(true);
+                try {
+                    send("show_bubble","{text:'Read this'}",true);
+                    refresh.invoke(root);
+                    check(find(root,"Check in by 5pm.") != null);
+                    check(find(root,"Private raw text") == null);
+                    check(find(root,"Tomorrow") != null);
+                    check(find(root,"Pick up parcel").getTextSize() >= 26);
+                    int w = View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY);
+                    int h = View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY);
+                    root.measure(w, h);
+                    root.layout(0,0,800,1280);
+                    ViewGroup scene = (ViewGroup)root;
+                    android.widget.ScrollView feed = (android.widget.ScrollView)scene.getChildAt(0);
+                    View avatar = scene.getChildAt(1);
+                    // getHitRect ignores transforms on an unattached test view.
+                    android.graphics.RectF bounds = new android.graphics.RectF(0, 0, avatar.getWidth(), avatar.getHeight());
+                    avatar.getMatrix().mapRect(bounds);
+                    int stackTop = feed.getTop() + feed.getChildAt(0).getPaddingTop();
+                    check(stackTop - bounds.bottom >= 90);
+                    feed.scrollTo(0,600);
+                    bounds.set(0, 0, avatar.getWidth(), avatar.getHeight());
+                    avatar.getMatrix().mapRect(bounds);
+                    if (Math.abs(bounds.centerX()-400) > 1 || bounds.top <= 130 || bounds.width() < 140)
+                        throw new AssertionError("Portrait "+bounds+" at "+feed.getScrollY());
+                    check(feed.isVerticalFadingEdgeEnabled() && feed.getVerticalFadingEdgeLength() >= 200);
+                    feed.scrollTo(0,0);
+                    TextView message = find(root,"Read this");
+                    check(message != null && message.performClick());
+                    TextView greeting = find(root,"Say 'Hey Muse' to get started");
+                    check(greeting != null && !greeting.isClickable());
+                    check(find(root,"Check in by 5pm.") != null);
+                } finally { close.invoke(root); }
+            } catch (Throwable t) { error.set(t); }
+        });
+        if (error.get() != null) throw error.get();
+    }
+
+    private void checkReminderTime() throws Exception {
+        Class<?> type = Class.forName("ai.portal.heymuse.ReminderTime");
+        Method resolve = type.getMethod("resolve", String.class, ZonedDateTime.class);
+        Method label = type.getMethod("label", String.class, ZonedDateTime.class);
+        ZonedDateTime now = ZonedDateTime.parse("2026-12-21T20:10:00Z");
+        String[][] checks = {
+            {"Wed 5:08pm", "In 2 days"},
+            {"Sunday evening", "In 6 days · evening"},
+            {"19 Jan", "In 29 days"},
+            {"2026-12-22", "Tomorrow"},
+            {"2026-12-21T22:10:00+01:00", "In 1 hour"},
+            {"in 30 minutes", "In 30 minutes"},
+            {"2026-12-21T19:50:00Z", "20 minutes ago"}
+        };
+        for (String[] pair : checks) {
+            String date = (String) resolve.invoke(null, pair[0], now);
+            if (date == null || !pair[1].equals(label.invoke(null,date,now))) throw new AssertionError(pair[0]+" resolved to "+date);
+        }
+        String day = (String)resolve.invoke(null,"tomorrow",now);
+        check("Today".equals(label.invoke(null,day,now.plusHours(4))));
+        check("Yesterday".equals(label.invoke(null,day,now.plusDays(2))));
+        check("Now".equals(label.invoke(null,resolve.invoke(null,"in 10 minutes",now),now.plusMinutes(10))));
+        check(resolve.invoke(null,"2026-02-30",now)==null);
+    }
+
+    @Override public void onCreate(Bundle arguments) { super.onCreate(arguments); start(); }
+    @Override public void onStart() {
+        Bundle results = new Bundle();
+        try {
+            Context ctx = getTargetContext();
+            check(ctx.getPackageName().equals("ai.portal.heymuse.dashboardtest"));
+            ctx.getSharedPreferences("muse_display", 0).edit().clear()
+                .putString("card","{\"title\":\"Reminder\",\"body\":\"one\"}").commit();
+            Class<?> type = Class.forName("ai.portal.heymuse.HomeCards");
+            cards = type.getConstructor(Context.class).newInstance(ctx);
+            current = type.getMethod("current");
+            run = type.getMethod("run", String.class, JSONObject.class);
+            check(list().length() == 1);
+            Method bubble = type.getMethod("bubble");
+            send("show_bubble", "{text:'Your train is on time'}",true);
+            check("Your train is on time".equals(bubble.invoke(cards)));
+            send("show_bubble", "{text:' ',seconds:60}",false);
+            send("show_bubble", "{text:'Hello',seconds:3}",false);
+            send("clear_bubble","{}",true);
+            check(bubble.invoke(cards) == null);
+            send("show_bubble", "{text:'Hello',seconds:5}",true);
+            ctx.getSharedPreferences("muse_display", 0).edit().putLong("bubble_until",1L).commit();
+            check(bubble.invoke(cards) == null && list().length()==1);
+            Method at = type.getMethod("bubbleAt",long.class,boolean.class);
+            send("show_bubble","{slot:3,text:'Third'}",true);
+            send("show_bubble","{slot:1,text:'First'}",true);
+            send("show_bubble","{slot:5,text:'Overflow'}",false);
+            send("clear_bubble","{slot:1.5}",false);
+            long base = System.currentTimeMillis()+1500;
+            check("First".equals(at.invoke(cards, base, true)));
+            check("Third".equals(at.invoke(cards, base+8000, true)));
+            check(at.invoke(cards, base+16000, true) == null);
+            check("First".equals(at.invoke(cards, base+24000, true)));
+            check("First".equals(at.invoke(cards, base+16000, false)));
+            Method dismissBubble = type.getMethod("dismissBubble",String.class);
+            send("show_bubble","{slot:1,text:'Replacement'}",true);
+            check(!(boolean)dismissBubble.invoke(cards,"First"));
+            check("Replacement".equals(bubble.invoke(cards)));
+            check((boolean)dismissBubble.invoke(cards,"Replacement"));
+            check("Third".equals(bubble.invoke(cards)));
+            send("show_bubble","{slot:1,text:'Clear me'}",true);
+            send("clear_bubble","{slot:1}",true);
+            check("Third".equals(bubble.invoke(cards)));
+            send("show_bubble","{text:'Short',seconds:5}",true);
+            check("Third".equals(at.invoke(cards, base+5000, true)));
+            send("clear_bubble","{}",true);
+            for(int i=1;i<=5;i++) send("show_bubble","{text:'News"+i+"'}",true);
+            for(int i=0;i<4;i++) check(("News"+(5-i)).equals(at.invoke(cards, base+i*8000, true)));
+            check(at.invoke(cards,base+32000,true)==null);
+            send("clear_bubble","{}",true);
+            send("show_graphic", "{topic:'Weather',graphic:'rain'}",true);
+            send("show_card", "{topic:'reminder',body:'two'}",true);
+            check(list().length()==2 && list().getJSONObject(0).getString("body").equals("two"));
+            send("show_graphic", "{topic:'Run',graphic:'progress',values:[101]}",false);
+            send("show_graphic", "{topic:'Run',graphic:'bars',values:[10,30,20]}",true);
+            send("show_image", "{topic:'Run',data:'invalid'}",false);
+            check(list().getJSONObject(0).getString("graphic").equals("bars"));
+            // Two-frame GIF, two colours, one pixel, no external network requests.
+            send("show_image","{topic:'Icon',data:'R0lGODlhAQABAIAAAAAAAP///yH5BAAKAAAALAAAAAABAAEAAAICRAEAIfkEAAoAAAAsAAAAAAEAAQAAAgJMAQA7'}",true);
+            String id = list().getJSONObject(0).getString("image");
+            check(type.getMethod("loadImage",String.class).invoke(cards,id) instanceof AnimatedImageDrawable);
+            send("clear_card", "{topic:'Icon'}",true);
+            check(type.getMethod("loadImage",String.class).invoke(cards,id)==null);
+            send("clear_card", "{topic:'Weather'}",true);
+            check(list().length()==2);
+            send("show_calendar", "{events:[{day:'Wed',time:'11:00',text:'Walk'}]}", true);
+            send("show_calendar", "{events:[{day:'Wed'}]}", false);
+            send("show_weather", "{temperature:'9°C',condition:'Snow',icon:'snow',forecast:[{day:'Fri',temperature:'8°C'}]}", true);
+            checkReminderTime();
+            send("show_reminders", "{items:[{text:'Pick up parcel',due:'tomorrow'}]}", true);
+            send("show_reminders", "{items:[{text:'Unknown',due:'Before 5'}]}", false);
+            send("show_todos", "{items:['Buy apples','Bread']}",true);
+            Method toggle = type.getMethod("toggle",String.class,int.class,JSONObject.class);
+            JSONObject first = list().getJSONObject(0).getJSONArray("items").getJSONObject(0);
+            check((boolean)toggle.invoke(cards,"To-do",0,first));
+            send("show_todos", "{items:['Bread','Buy apples']}",true);
+            check(list().getJSONObject(0).getJSONArray("items").getJSONObject(1).getBoolean("done"));
+            check(!(boolean)toggle.invoke(cards,"To-do",0,first));
+            send("show_todos", "{items:[{text:'Buy apples',done:false}]}",true);
+            check(!list().getJSONObject(0).getJSONArray("items").getJSONObject(0).getBoolean("done"));
+            check(list().length()==6);
+            send("show_emails","{emails:[{sender:'Jo',summary:'Check in by 5pm.',time:'Now',preview:'Private raw text'},{sender:'Pat',summary:'Lunch moved to noon.'}]}",true);
+            check(list().getJSONObject(0).getString("topic").equals("New emails"));
+            checkDashboard(ctx);
+            check(!list().getJSONObject(0).getJSONArray("emails").getJSONObject(0).has("preview"));
+            send("show_emails","{emails:[{sender:'Jo',subject:'Hello',preview:'Raw'}]}",false);
+            send("show_emails","{emails:[{sender:'Jo',summary:'  '}]}",false);
+            send("show_emails","{emails:[]}",false);
+            check(list().getJSONObject(0).getJSONArray("emails").length()==2);
+            send("show_emails","{emails:[{sender:'Max',summary:'Check in before your flight.'}]}",true);
+            check(list().length()==7 && list().getJSONObject(0).getJSONArray("emails").length()==1);
+            send("clear_card","{topic:'New emails'}",true);
+            check(list().length()==6);
+            for(int i=0;i<14;i++) send("show_card", "{topic:'test"+i+"',body:'body'}",true);
+            check(list().length()==12 && list().getJSONObject(11).getString("topic").equals("test2"));
+            results.putString("stream","PASS: relative times, portrait spacing, scroll, fade, real bubble tap and summary views, bubble slots, rotation, expiry and clearing, migration, topics, charts, GIF, email summaries, calendar, weather, reminders, checklist persistence, stale taps, dismissal and limit.\n");
+            finish(Activity.RESULT_OK,results);
+        } catch (Throwable t) {
+            results.putString("stream","FAIL: "+android.util.Log.getStackTraceString(t)+"\n");
+            finish(Activity.RESULT_CANCELED,results);
+        }
+    }
+}

@@ -1,0 +1,43 @@
+:root {
+  color-scheme: dark;
+  background: #141c27;
+  color: #f3f7ff;
+  font: 1rem/1.55 system-ui, sans-serif;
+}
+
+main {
+  max-width: 30rem;
+  margin: 8vh auto;
+  padding: 1.5rem;
+}
+
+h1 { font-size: 2rem; line-height: 1.15; }
+p { color: #c5d5e8; }
+label { display: block; margin: 1.5rem 0 .5rem; font-weight: 650; }
+
+input, button {
+  box-sizing: border-box;
+  width: 100%;
+  padding: .9rem 1rem;
+  border: 0;
+  border-radius: .75rem;
+  font: inherit;
+}
+
+input {
+  border: 1px solid #7691ac;
+  background: #253446;
+  color: inherit;
+}
+
+button {
+  margin-top: 1rem;
+  background: #a8d5ff;
+  color: #141c27;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:disabled { opacity: .65; cursor: default; }
+#status:not(:empty) { color: #a8d5ff; margin-top: 1.5rem; }
+.note { margin-top: 2rem; font-size: .9rem; }
