@@ -128,6 +128,63 @@ class HomeCards(context: Context) : CommandSet {
 
     private fun key(card: JSONObject) = topic(card).trim().lowercase(Locale.ROOT)
 
+    private fun rank(card: JSONObject, now: Long): Int {
+        val field = if (card.optLong("priority_until") > now) "temporary_priority" else "priority"
+        return priorities.indexOf(card.optString(field, "normal"))
+    }
+
+    // Keep the saved array in update order. Home polls frequently, so only sort on a
+    // change, an expiry or a backwards adjustment to the device clock.
+    private var source: String? = null
+    private var ordered = "[]"
+    private var sortedAt = 0L
+    private var expiresAt = Long.MAX_VALUE
+
+    @Synchronized fun orderedAt(now: Long): String {
+        val raw = current()
+        if (raw == source && now >= sortedAt && now < expiresAt) return ordered
+        val items = try {
+            val cards = JSONArray(raw)
+            (0 until cards.length()).map { cards.getJSONObject(it) }
+        } catch (_: org.json.JSONException) { return raw }
+        // The sort is stable, so cards with the same priority stay newest first.
+        ordered = JSONArray(items.sortedByDescending { rank(it, now) }).toString()
+        expiresAt = items.map { it.optLong("priority_until") }.filter { it > now }.minOrNull() ?: Long.MAX_VALUE
+        sortedAt = now
+        source = raw
+        return ordered
+    }
+
+    private fun applyPriority(card: JSONObject, params: JSONObject): JSONObject? {
+        val level = (params.opt("priority") as? String)?.trim()?.lowercase(Locale.ROOT)
+        if (level !in priorities) return error("Choose urgent, high, normal or low priority.")
+        if (params.has("priority_seconds")) {
+            val seconds = (params.opt("priority_seconds") as? Number)?.toDouble()
+            if (seconds == null || seconds !in 1.0..604800.0 || seconds != seconds.toInt().toDouble())
+                return error("Use a whole number from 1 to 604800 for priority_seconds.")
+            card.put("temporary_priority", level)
+                .put("priority_until", System.currentTimeMillis() + seconds.toLong() * 1000)
+        } else {
+            card.put("priority", level)
+            card.remove("temporary_priority")
+            card.remove("priority_until")
+        }
+        return null
+    }
+
+    private fun setPriority(params: JSONObject): JSONObject = synchronized(lock) {
+        val name = (params.opt("topic") as? String)?.trim()?.lowercase(Locale.ROOT)
+        if (name.isNullOrEmpty()) return error("Give the existing topic to reorder.")
+        val cards = JSONArray(current())
+        for (i in 0 until cards.length()) {
+            val card = cards.getJSONObject(i)
+            if (key(card) != name) continue
+            applyPriority(card, params)?.let { return it }
+            return result(save(cards))
+        }
+        error("That topic is no longer on Home.")
+    }
+
     fun clear(): Boolean = synchronized(lock) {
         pending.clear()
         save(JSONArray())
@@ -141,7 +198,7 @@ class HomeCards(context: Context) : CommandSet {
         save(cards)
     }
 
-    private fun upsert(card: JSONObject): Boolean {
+    private fun upsert(card: JSONObject): JSONObject {
         pending.remove(key(card))
         val cards = JSONArray(current())
         val next = JSONArray().put(card)
@@ -149,9 +206,24 @@ class HomeCards(context: Context) : CommandSet {
             val old = cards.getJSONObject(i)
             if (key(old) == key(card)) {
                 if (old.optString("type") == card.optString("type")) preserveChecks(old, card)
-            } else if (next.length() < 12) next.put(old)
+                // An ordinary refresh preserves the level and the original expiry.
+                if (!card.has("priority")) {
+                    card.putOpt("priority", old.opt("priority"))
+                    if (!card.has("temporary_priority")) {
+                        card.putOpt("temporary_priority", old.opt("temporary_priority"))
+                        card.putOpt("priority_until", old.opt("priority_until"))
+                    }
+                }
+            } else next.put(old)
         }
-        return save(next)
+        if (next.length() > 12) {
+            val now = System.currentTimeMillis()
+            // Start at the oldest, so it loses a tie at the lowest level.
+            val victim = (next.length() - 1 downTo 0).minBy { rank(next.getJSONObject(it), now) }
+            if (victim == 0) return error("Home is full of higher-priority cards. Clear a topic first.")
+            next.remove(victim)
+        }
+        return result(save(next))
     }
 
     private fun itemKey(item: JSONObject) = listOf(item.optString("text"), item.optString("due"))
@@ -258,7 +330,7 @@ class HomeCards(context: Context) : CommandSet {
         } catch (invalid: IllegalArgumentException) {
             return error(invalid.message ?: "Invalid card.")
         }
-        return synchronized(lock) { result(upsert(card)) }
+        return synchronized(lock) { upsert(card) }
     }
 
     override fun specs(): Map<String, JSONObject> {
@@ -267,8 +339,11 @@ class HomeCards(context: Context) : CommandSet {
             .put("required", required).put("optional", optional)
         fun field(description: String, type: String = "string") =
             JSONObject().put("type", type).put("description", description)
+        val priority = field("Choose urgent, high, normal or low. New cards default to normal. Omit on updates to keep the current priority.")
+        val duration = field("With priority only. Override for 1–604800 seconds, then restore the previous level.", "integer")
         fun title() = JSONObject().put("topic", field("Stable topic, e.g. Weather, Calendar or Travel. Reuse it to update just that card. Defaults to title."))
             .put("title", field("Optional heading, up to 80 characters."))
+            .put("priority", priority).put("priority_seconds", duration)
         fun caption() = title().put("body", field("Optional caption, up to 600 characters."))
         val graphic = field("sun, cloud, rain, progress, bars or line. Weather loops, charts animate in.")
         val values = field("For bars or line give 2–12 nonnegative numbers in order. For progress give one percentage, e.g. [68].", "array")
@@ -309,12 +384,16 @@ class HomeCards(context: Context) : CommandSet {
                 optional = caption().put("url", field("Direct public HTTPS image URL, up to 4 MiB."))
                     .put("data", field("Raw base64 image, up to 1 MiB decoded. Use instead of url.")))
                 .put("timeout_ms", 45000),
+            "display.set_priority" to signature("Promote or demote an existing topic without changing its contents or update time.",
+                JSONObject().put("topic", field("Existing card topic.")).put("priority", priority),
+                JSONObject().put("priority_seconds", duration)),
             "display.clear_card" to signature("Remove one topic, or the newest card if omitted.",
                 optional = JSONObject().put("topic", field("Topic to remove."))),
         )
     }
 
     override fun run(command: String, params: JSONObject): JSONObject? {
+        if (command == "display.set_priority") return setPriority(params)
         if (command == "display.show_bubble") return speak(params)
         if (command == "display.clear_bubble") {
             if (!params.has("slot")) return result(clearBubble())
@@ -336,6 +415,9 @@ class HomeCards(context: Context) : CommandSet {
             return error("Use a heading of up to 80 characters and message of up to 600. A text card needs a message.")
         }
         val card = JSONObject().put("title", title.orEmpty()).put("body", body.orEmpty())
+        if (params.has("priority") || params.has("priority_seconds")) {
+            applyPriority(card, params)?.let { return it }
+        }
         if (params.has("topic")) {
             val name = (params.opt("topic") as? String)?.trim()
             if (name.isNullOrBlank() || name.length > 80) return error("Give a topic of 1–80 characters.")
@@ -362,9 +444,7 @@ class HomeCards(context: Context) : CommandSet {
             }
             card.put("graphic", kind).put("values", clean)
         }
-        return synchronized(lock) {
-            result(upsert(card))
-        }
+        return synchronized(lock) { upsert(card) }
     }
 
     private fun image(params: JSONObject, card: JSONObject): JSONObject {
@@ -389,7 +469,7 @@ class HomeCards(context: Context) : CommandSet {
                 if (ticket !== pending[key(card)]) return error("A newer update replaced this request.")
                 directory.mkdirs()
                 file.writeBytes(bytes)
-                result(upsert(card.put("image", id)))
+                upsert(card.put("image", id)).also { if (!it.optBoolean("ok")) file.delete() }
             }
         } catch (_: IOException) {
             return error("Could not read or save this image.")
@@ -431,6 +511,7 @@ class HomeCards(context: Context) : CommandSet {
         .put("payload", JSONObject().put("surface", "Home tab")) else error("Could not save the display state.")
 
     private companion object {
+        val priorities = listOf("low", "normal", "high", "urgent")
         val slots = 1..4
         const val MAX_FILE = 4 * 1024 * 1024
         val lock = Any()

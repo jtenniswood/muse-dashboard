@@ -42,6 +42,58 @@ public final class DashboardTest extends Instrumentation {
         return (View)find(root, topic).getParent().getParent();
     }
 
+    private JSONArray orderedAt(long now) throws Exception {
+        return new JSONArray((String)cards.getClass().getMethod("orderedAt", long.class).invoke(cards, now));
+    }
+
+    private void checkPriorities(Context context) throws Exception {
+        Class<?> type = cards.getClass();
+        java.util.Map<?,?> specs = (java.util.Map<?,?>)type.getMethod("specs").invoke(cards);
+        for (String name : new String[]{"card","weather","calendar","emails","reminders","todos","graphic","image"}) {
+            JSONObject fields = ((JSONObject)specs.get("display.show_" + name)).getJSONObject("optional");
+            check(fields.has("priority") && fields.has("priority_seconds"));
+        }
+        check(specs.containsKey("display.set_priority"));
+        check((boolean)type.getMethod("clear").invoke(cards));
+        send("show_todos", "{topic:'Errands',items:[{text:'Bread',done:true}],priority:'low'}",true);
+        send("show_card", "{topic:'Train',body:'Platform 3',priority:'HIGH'}",true);
+        send("show_card", "{topic:'Notes',body:'One'}",true);
+        send("show_card", "{topic:'Updates',body:'Two'}",true);
+        send("set_priority", "{topic:' errands ',priority:'urgent',priority_seconds:900}",true);
+        long until = list().getJSONObject(3).getLong("priority_until");
+        JSONArray sorted = orderedAt(until - 1);
+        check(sorted.getJSONObject(0).getString("topic").equals("Errands"));
+        check(sorted.getJSONObject(1).getString("topic").equals("Train"));
+        check(sorted.getJSONObject(2).getString("topic").equals("Updates"));
+        check(sorted.getJSONObject(3).getString("topic").equals("Notes"));
+        check(orderedAt(until).getJSONObject(3).getString("topic").equals("Errands"));
+        send("show_todos", "{topic:'Errands',items:['Bread','Butter']}",true);
+        cards = type.getConstructor(Context.class).newInstance(context);
+        JSONObject updated = orderedAt(until - 1).getJSONObject(0);
+        check(updated.getLong("priority_until") == until);
+        check(updated.getJSONArray("items").getJSONObject(0).getBoolean("done"));
+        check(orderedAt(until).getJSONObject(3).getString("topic").equals("Errands"));
+        send("set_priority", "{topic:'Errands',priority:'normal'}",true);
+        check(orderedAt(System.currentTimeMillis()).getJSONObject(0).getString("topic").equals("Train"));
+        send("set_priority", "{topic:'Train',priority:'low'}",true);
+        check(orderedAt(System.currentTimeMillis()).getJSONObject(3).getString("body").equals("Platform 3"));
+        String before = list().toString();
+        send("set_priority", "{topic:'Missing',priority:'urgent'}",false);
+        send("set_priority", "{topic:'Train',priority:'top'}",false);
+        send("set_priority", "{topic:'Train',priority:'high',priority_seconds:1.5}",false);
+        send("show_card", "{topic:'Train',body:'bad',priority_seconds:30}",false);
+        send("show_card", "{topic:'Train',body:'bad',priority:'high',priority_seconds:0}",false);
+        check(before.equals(list().toString()));
+        check((boolean)type.getMethod("clear").invoke(cards));
+        send("show_card", "{topic:'Alert',body:'Act now',priority:'urgent'}",true);
+        for (int i=0;i<12;i++) send("show_card", "{topic:'Item"+i+"',body:'News'}",true);
+        check(list().length()==12 && orderedAt(System.currentTimeMillis()).getJSONObject(0).getString("topic").equals("Alert"));
+        check(list().getJSONObject(10).getString("topic").equals("Item1"));
+        send("show_card", "{topic:'Extra',body:'News',priority:'low'}",false);
+        send("clear_card","{}",true);
+        check(list().getJSONObject(0).getString("topic").equals("Item10"));
+    }
+
     private void checkPreviews(View root, Method refresh, int w, int h) throws Exception {
         View mail = tile(root, "New emails");
         int height = mail.getHeight();
@@ -86,6 +138,11 @@ public final class DashboardTest extends Instrumentation {
         check(third.getVisibility() == View.VISIBLE && third.performClick());
         reminders = tile(root, "Tasks");
         check(find(reminders, "Show less") != null && find(tile(root, "Notice"), "Show less") != null);
+        send("set_priority", "{topic:'Tasks',priority:'urgent'}",true);
+        refresh.invoke(root);
+        reminders = tile(root, "Tasks");
+        check(((ViewGroup)reminders.getParent()).indexOfChild(reminders) == 0);
+        check(find(reminders,"Show less") != null && find(root,"urgent") == null);
         check(find(reminders, "Show less").performClick());
         check(((View)find(reminders, "Three").getParent().getParent()).getVisibility() == View.GONE);
         send("clear_card","{topic:'Notice'}",true);
@@ -320,7 +377,8 @@ public final class DashboardTest extends Instrumentation {
             check(list().length()==6);
             for(int i=0;i<14;i++) send("show_card", "{topic:'test"+i+"',body:'body'}",true);
             check(list().length()==12 && list().getJSONObject(11).getString("topic").equals("test2"));
-            results.putString("stream","PASS: card previews, independent expansion, local greetings, headset, call return and bubble restoration, relative times, portrait spacing, scroll, fade, real bubble tap and summary views, bubble slots, rotation, expiry and clearing, migration, topics, charts, GIF, email summaries, calendar, weather, reminders, checklist persistence, stale taps, dismissal and limit.\n");
+            checkPriorities(ctx);
+            results.putString("stream","PASS: Muse priorities, expiry, capacity, card previews, independent expansion, local greetings, headset, call return and bubble restoration, relative times, portrait spacing, scroll, fade, real bubble tap and summary views, bubble slots, rotation, expiry and clearing, migration, topics, charts, GIF, email summaries, calendar, weather, reminders, checklist persistence, stale taps, dismissal and limit.\n");
             finish(Activity.RESULT_OK,results);
         } catch (Throwable t) {
             results.putString("stream","FAIL: "+android.util.Log.getStackTraceString(t)+"\n");

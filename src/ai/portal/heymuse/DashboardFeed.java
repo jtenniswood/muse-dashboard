@@ -89,8 +89,9 @@ final class DashboardFeed extends ScrollView {
     }
 
     void refresh() {
-        String current = cards.current();
-        long minute = System.currentTimeMillis() / 60000;
+        long now = System.currentTimeMillis();
+        String current = cards.orderedAt(now);
+        long minute = now / 60000;
         if (current.equals(previous)) {
             if (minute != lastMinute) {
                 lastMinute = minute;

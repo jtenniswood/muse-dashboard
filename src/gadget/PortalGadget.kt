@@ -195,7 +195,11 @@ class PortalGadget : Service() {
                 "Add a title and body for labels and context. For custom art or animations, use display.show_image " +
                 "with a public HTTPS image url or inline base64 data. GIF and animated WebP loop on Home. " +
                 "The portrait can play the paired Muse account's idle clip automatically. " +
-                "Show several cards by sending one command per topic. Pass a short stable topic on every card. The 12 most recent topics stay on screen. To remove one use display.clear_card with topic.",
+                "Show one card per short stable topic. Choose priority based on what matters to the user now. " +
+                "Use urgent for immediate action, high for upcoming deadlines, normal for routine tasks, low for background information. " +
+                "For time-sensitive priorities include priority_seconds until the urgency passes (e.g. 900 for 15 minutes). " +
+                "Use display.set_priority with topic and priority to reorder an existing card without rewriting it. " +
+                "Home keeps 12 cards, highest priority first, newest first on ties. To remove one use display.clear_card with topic.",
             cardCommands,
         )
         val client = MuseConnection(
