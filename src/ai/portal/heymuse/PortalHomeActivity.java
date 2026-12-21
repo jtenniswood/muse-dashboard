@@ -247,7 +247,10 @@ public final class PortalHomeActivity extends Activity {
     }
 
     private LinearLayout createPairingCard() {
-        LinearLayout card = homeCard("Muse display");
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(shape(CardColors.SURFACE, Color.TRANSPARENT, 30));
+        card.setPadding(dp(36), dp(28), dp(36), dp(34));
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         card.addView(row);
@@ -315,19 +318,6 @@ public final class PortalHomeActivity extends Activity {
             }
         }
         return Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888);
-    }
-
-    private LinearLayout homeCard(String label) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(shape(CardColors.SURFACE, Color.TRANSPARENT, 30));
-        card.setPadding(dp(36), dp(28), dp(36), dp(34));
-        TextView source = text(label, 29, 650, CardColors.DETAIL);
-        source.setPadding(0, dp(8), 0, dp(12));
-        LinearLayout.LayoutParams sourceBounds = new LinearLayout.LayoutParams(-1, -2);
-        sourceBounds.bottomMargin = dp(10);
-        card.addView(source, sourceBounds);
-        return card;
     }
 
     private void selectHome(boolean selected) {

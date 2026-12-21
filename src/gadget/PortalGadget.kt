@@ -195,7 +195,8 @@ class PortalGadget : Service() {
                 "Add a title and body for labels and context. For custom art or animations, use display.show_image " +
                 "with a public HTTPS image url or inline base64 data. GIF and animated WebP loop on Home. " +
                 "The portrait can play the paired Muse account's idle clip automatically. " +
-                "Show one card per short stable topic. Choose priority based on what matters to the user now. " +
+                "Show one card per short stable topic. The title is the sole heading. Use the calendar or list name when known. Avoid repeating the heading in the body. " +
+                "Choose priority based on what matters to the user now. " +
                 "Use urgent for immediate action, high for upcoming deadlines, normal for routine tasks, low for background information. " +
                 "For time-sensitive priorities include priority_seconds until the urgency passes (e.g. 900 for 15 minutes). " +
                 "Use display.set_priority with topic and priority to reorder an existing card without rewriting it. " +

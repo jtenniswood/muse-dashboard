@@ -342,7 +342,7 @@ class HomeCards(context: Context) : CommandSet {
         val priority = field("Choose urgent, high, normal or low. New cards default to normal. Omit on updates to keep the current priority.")
         val duration = field("With priority only. Override for 1–604800 seconds, then restore the previous level.", "integer")
         fun title() = JSONObject().put("topic", field("Stable topic, e.g. Weather, Calendar or Travel. Reuse it to update just that card. Defaults to title."))
-            .put("title", field("Optional heading, up to 80 characters."))
+            .put("title", field("Single visible heading, up to 80 characters. Give a specific name, such as the list or place. Defaults to the topic."))
             .put("priority", priority).put("priority_seconds", duration)
         fun caption() = title().put("body", field("Optional caption, up to 600 characters."))
         val graphic = field("sun, cloud, rain, progress, bars or line. Weather loops, charts animate in.")
@@ -360,7 +360,7 @@ class HomeCards(context: Context) : CommandSet {
                 "Write an original, concise summary of each new email you can access. Include required actions or deadlines when present. Never copy previews. Send newest first. Replace this topic or use display.clear_card when empty.",
                 JSONObject().put("emails",field("1–12 objects {sender,summary,time?}. Each summary is 1–2 sentences in your own words, up to 300 characters. Omit raw email text, quoted threads and tracking links.", "array")), caption()),
             "display.show_calendar" to signature(
-                "Display an agenda grouped by day. Send the whole topic in date order.",
+                "Use the calendar name as the title when known. Send the whole agenda in date order, grouped by day.",
                 JSONObject().put("events",field("1–12 objects {day,time,text,location?}, all strings. Use local day and time labels.", "array")), caption()),
             "display.show_reminders" to signature(
                 "Short, verb-led reminders. Keep timing out of the text. The Portal shows relative time and does not set alarms.",

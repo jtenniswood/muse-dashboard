@@ -127,6 +127,7 @@ final class DashboardFeed extends ScrollView {
     private final class Tile extends LinearLayout {
         private final DashboardGraphic graphic;
         private final String key;
+        private final String heading;
         private final TextView toggle;
         private final Map<TextView, Integer> previewLines = new HashMap<>();
         private int extraStart = -1, extraEnd;
@@ -147,17 +148,18 @@ final class DashboardFeed extends ScrollView {
             setPadding(dp(36), dp(28), dp(36), dp(34));
             String title = card.optString("title");
             String topic = card.optString("topic");
+            // Muse can rename a card without changing its topic or losing its state.
+            heading = !title.isEmpty() ? title : topic.isEmpty() ? "Muse update" : topic;
             String id = topic.isEmpty() ? (title.isEmpty() ? "Muse" : title) : topic;
             key = id.trim().toLowerCase(java.util.Locale.ROOT);
             LinearLayout row = new LinearLayout(getContext());
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(0, dp(8), 0, dp(12));
             addView(row, new LinearLayout.LayoutParams(-1, -2));
-            TextView source = label(topic.isEmpty() ? "Muse update" : topic, 29, 650, CardColors.DETAIL);
-            source.setAccessibilityHeading(true);
-            source.setSingleLine();
-            source.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            row.addView(source, new LinearLayout.LayoutParams(0, -2, 1f));
+            TextView header = label(heading, 29, 650, CardColors.DETAIL);
+            header.setAccessibilityHeading(true);
+            preview(header, 2);
+            row.addView(header, new LinearLayout.LayoutParams(0, -2, 1f));
             if ("emails".equals(card.optString("type"))) {
                 TextView count = label(String.valueOf(card.optJSONArray("emails").length()), 21, 700, CardColors.TEXT);
                 count.setPadding(dp(12), dp(3), dp(12), dp(3));
@@ -168,18 +170,11 @@ final class DashboardFeed extends ScrollView {
                 row.addView(count);
             }
             TextView dismiss = label("×", 23, 400, CardColors.MUTED);
-            dismiss.setContentDescription("Dismiss " + id);
+            dismiss.setContentDescription("Dismiss " + heading);
             dismiss.setGravity(Gravity.CENTER);
             dismiss.setBackground(new RippleDrawable(ColorStateList.valueOf(CardColors.RIPPLE), null, null));
             dismiss.setOnClickListener(v -> { cards.dismiss(id); refresh(); });
             row.addView(dismiss, new LinearLayout.LayoutParams(dp(56), dp(56)));
-            if (!title.isEmpty() && !title.equalsIgnoreCase(topic)) {
-                TextView heading = label(title, 34, 650, CardColors.TEXT);
-                heading.setPadding(0, dp(6), 0, dp(14));
-                heading.setAccessibilityHeading(true);
-                preview(heading, 2);
-                addView(heading);
-            }
             graphic = new DashboardGraphic(getContext(), font);
             graphic.bind(card);
             switch (card.optString("type")) {
@@ -194,7 +189,7 @@ final class DashboardFeed extends ScrollView {
             if (card.has("image")) {
                 picture = new ImageView(getContext());
                 picture.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                picture.setContentDescription(title.isEmpty() ? id : title);
+                picture.setContentDescription(heading);
                 addView(picture, new LinearLayout.LayoutParams(-1, dp(300)));
                 imageId = card.optString("image");
             }
@@ -241,7 +236,7 @@ final class DashboardFeed extends ScrollView {
         private void setExpanded(boolean show) {
             expanded = show;
             toggle.setText(show ? "Show less" : "Show more");
-            toggle.setContentDescription(toggle.getText() + " for " + key);
+            toggle.setContentDescription(toggle.getText() + " for " + heading);
             if (extraStart >= 0) {
                 for (int i = extraStart; i < extraEnd; i++)
                     getChildAt(i).setVisibility(show ? VISIBLE : GONE);

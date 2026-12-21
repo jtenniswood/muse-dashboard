@@ -79,6 +79,8 @@ Try asking Muse “Make my Calendar card urgent for the next 15 minutes” or �
 
 Home keeps up to 12 topics. If full, the oldest card at the lowest priority makes room first. A new topic below all 12 existing priorities is declined. Updating the same topic replaces the content and preserves its priority unless Muse changes it. Topic matching ignores case. A missing topic uses the title or falls back to Muse.
 
+Each card has one heading. For example, a Calendar card titled **Family** shows **Family** above its events. The topic still identifies the card for updates, priority and removal. When Muse omits the title, Home shows the topic or **Muse update** if both are missing.
+
 The launcher registers these commands through the [Muse Gadget SDK device protocol](https://github.com/meta/muse-gadget-sdk/blob/main/protocols/DEVICE.md). Each card accepts an optional `topic`, `title`, `priority` and `priority_seconds`. Supply a whole number of seconds from 1 to 604800 alongside a priority for a temporary override. An explicit priority without a duration replaces the standing level and ends any override.
 
 - `display.set_priority` changes an existing card with `topic` and `priority`, plus optional `priority_seconds`. It leaves content and update time intact. For example, `{"topic":"Calendar","priority":"urgent","priority_seconds":900}` promotes Calendar for 15 minutes.

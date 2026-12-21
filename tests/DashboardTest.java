@@ -124,7 +124,7 @@ public final class DashboardTest extends Instrumentation {
         root.layout(0,0,800,1280);
         check(mail.getHeight() == height);
 
-        send("show_reminders", "{topic:'Tasks',items:['One','Two','Three']}",true);
+        send("show_reminders", "{topic:'Tasks',title:'Weekend errands',items:['One','Two','Three']}",true);
         send("show_card", "{topic:'Notice',body:'First\\nSecond\\nThird\\nFourth'}",true);
         refresh.invoke(root);
         root.measure(w,h);
@@ -136,22 +136,25 @@ public final class DashboardTest extends Instrumentation {
         root.measure(w,h);
         root.layout(0,0,800,1280);
         check(body.getLineCount() == 4 && find(notice, "Show less").getVisibility() == View.VISIBLE);
-        View reminders = tile(root, "Tasks");
+        check(find(root,"Tasks") == null);
+        View reminders = tile(root, "Weekend errands");
         View third = (View)find(reminders, "Three").getParent().getParent();
         check(third.getVisibility() == View.GONE);
         check(find(reminders, "Show more").performClick());
         check(third.getVisibility() == View.VISIBLE && third.performClick());
-        reminders = tile(root, "Tasks");
+        reminders = tile(root, "Weekend errands");
         check(find(reminders, "Show less") != null && find(tile(root, "Notice"), "Show less") != null);
         send("set_priority", "{topic:'Tasks',priority:'urgent'}",true);
         refresh.invoke(root);
-        reminders = tile(root, "Tasks");
+        reminders = tile(root, "Weekend errands");
         check(((ViewGroup)reminders.getParent()).indexOfChild(reminders) == 0);
         check(find(reminders,"Show less") != null && find(root,"urgent") == null);
         check(find(reminders, "Show less").performClick());
         check(((View)find(reminders, "Three").getParent().getParent()).getVisibility() == View.GONE);
         send("clear_card","{topic:'Notice'}",true);
-        send("clear_card","{topic:'Tasks'}",true);
+        TextView dismiss = find(reminders, "×");
+        check("Dismiss Weekend errands".contentEquals(dismiss.getContentDescription()));
+        check(dismiss.performClick() && find(root,"Weekend errands") == null);
     }
 
     // Use real release views but never draw test messages on the user's Home screen.
@@ -208,7 +211,7 @@ public final class DashboardTest extends Instrumentation {
                         check(surface.getColor().getDefaultColor() == 0xffbad5f0);
                     }
                     for (String[] sample : new String[][]{{"Reminders","Pick up parcel"}, {"To-do","Buy apples"},
-                            {"New emails","Check in by 5pm."}, {"Weather","Snow"}, {"Calendar","Walk"}}) {
+                            {"New emails","Check in by 5pm."}, {"Weather","Snow"}, {"Family","Walk"}}) {
                         String topic = sample[0];
                         android.graphics.drawable.GradientDrawable card =
                                 (android.graphics.drawable.GradientDrawable)tile(root,topic).getBackground();
@@ -221,6 +224,9 @@ public final class DashboardTest extends Instrumentation {
                         check(contrast(body.getCurrentTextColor(), background) >= 8);
                         check(contrast(heading, background) >= 7);
                     }
+                    check(find(root,"Calendar") == null && find(root,"Family").isAccessibilityHeading());
+                    check(find(root,"Run") == null && find(root,"Weekly distance").isAccessibilityHeading());
+                    check(find(root,"Muse update") == null && find(root,"Travel").isAccessibilityHeading());
                     feed.scrollTo(0,0);
                     Method callState = dashboard.getDeclaredMethod("callState", Runnable.class);
                     callState.setAccessible(true);
@@ -342,7 +348,7 @@ public final class DashboardTest extends Instrumentation {
             send("show_card", "{topic:'reminder',body:'two'}",true);
             check(list().length()==2 && list().getJSONObject(0).getString("body").equals("two"));
             send("show_graphic", "{topic:'Run',graphic:'progress',values:[101]}",false);
-            send("show_graphic", "{topic:'Run',graphic:'bars',values:[10,30,20]}",true);
+            send("show_graphic", "{topic:'Run',title:'Weekly distance',graphic:'bars',values:[10,30,20]}",true);
             send("show_image", "{topic:'Run',data:'invalid'}",false);
             check(list().getJSONObject(0).getString("graphic").equals("bars"));
             // Two-frame GIF, two colours, one pixel, no external network requests.
@@ -353,7 +359,7 @@ public final class DashboardTest extends Instrumentation {
             check(type.getMethod("loadImage",String.class).invoke(cards,id)==null);
             send("clear_card", "{topic:'Weather'}",true);
             check(list().length()==2);
-            send("show_calendar", "{events:[{day:'Wed',time:'11:00',text:'Walk'}]}", true);
+            send("show_calendar", "{title:'Family',events:[{day:'Wed',time:'11:00',text:'Walk'}]}", true);
             send("show_calendar", "{events:[{day:'Wed'}]}", false);
             send("show_weather", "{temperature:'9°C',condition:'Snow',icon:'snow',forecast:[{day:'Fri',temperature:'8°C'}]}", true);
             checkReminderTime();
@@ -369,9 +375,11 @@ public final class DashboardTest extends Instrumentation {
             send("show_todos", "{items:[{text:'Buy apples',done:false}]}",true);
             check(!list().getJSONObject(0).getJSONArray("items").getJSONObject(0).getBoolean("done"));
             check(list().length()==6);
+            send("show_card","{title:'Travel',body:'Train is on time'}",true);
             send("show_emails","{emails:[{sender:'Jo',summary:'Check in by 5pm.',time:'Now',preview:'Private raw text'},{sender:'Pat',summary:'Lunch moved to noon.'}]}",true);
             check(list().getJSONObject(0).getString("topic").equals("New emails"));
             checkDashboard(ctx);
+            send("clear_card","{topic:'Travel'}",true);
             check(!list().getJSONObject(0).getJSONArray("emails").getJSONObject(0).has("preview"));
             send("show_emails","{emails:[{sender:'Jo',subject:'Hello',preview:'Raw'}]}",false);
             send("show_emails","{emails:[{sender:'Jo',summary:'  '}]}",false);
