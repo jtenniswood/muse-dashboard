@@ -25,6 +25,7 @@ import kotlin.Unit;
 
 /** Home scrolls independently of the Apps grid. The portrait floats below the tabs. */
 final class MuseDashboard extends FrameLayout {
+    private static final int BUBBLE_SP = 30;
     private static final String GREETING = "Say 'Hey Muse' to get started";
     private String message;
     private String listeningDescription = "";
@@ -84,7 +85,10 @@ final class MuseDashboard extends FrameLayout {
         bubble.setSingleLine();
         bubble.setTypeface(Typeface.create(font, 700, false));
         bubble.setTextColor(0xff122337);
-        bubble.setTextSize(23);
+        bubble.setTextSize(BUBBLE_SP);
+        bubble.setMaxWidth(getResources().getDisplayMetrics().widthPixels - dp(76));
+        bubble.setHorizontallyScrolling(false);
+        bubble.setAutoSizeTextTypeUniformWithConfiguration(17, BUBBLE_SP, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         bubble.setPadding(dp(30), 0, dp(30), dp(18));
         bubble.setStateListAnimator(null);
         ShapeDrawable shape = new ShapeDrawable(new Shape() {
@@ -110,7 +114,7 @@ final class MuseDashboard extends FrameLayout {
         });
         bubble.setClickable(false);
         bubble.setFocusable(false);
-        addView(bubble, new LayoutParams(-2, dp(94)));
+        addView(bubble, new LayoutParams(-2, dp(104)));
         feed.setOnScrollChangeListener((v, x, y, oldX, oldY) -> position());
     }
 
@@ -141,10 +145,9 @@ final class MuseDashboard extends FrameLayout {
         bubble.setMaxLines(plain ? 1 : 3);
         bubble.setHorizontallyScrolling(false);
         bubble.setGravity(Gravity.CENTER);
-        bubble.setAutoSizeTextTypeUniformWithConfiguration(15, 23, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         LayoutParams box = (LayoutParams)bubble.getLayoutParams();
         box.width = plain ? -2 : Math.min(dp(700), getResources().getDisplayMetrics().widthPixels - dp(80));
-        box.height = dp(plain ? 94 : 134);
+        box.height = dp(plain ? 104 : 144);
         bubble.setLayoutParams(box);
     }
 
@@ -160,7 +163,7 @@ final class MuseDashboard extends FrameLayout {
         float center = inset + stage * .5f + dp(54);
         place(portrait, x, center + (dock - center) * t,
                 1 - t + t * dp(148) / diameter);
-        float bubbleY = center - diameter * .5f - dp(message == null ? 61 : 81);
+        float bubbleY = center - diameter * .5f - dp(message == null ? 66 : 86);
         float fade = Math.min(1, t * 3.5f);
         bubble.setVisibility(fade >= 1 ? INVISIBLE : VISIBLE);
         bubble.setAlpha(1 - fade);

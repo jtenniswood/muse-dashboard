@@ -2,7 +2,6 @@ package com.portalmuse.gadget
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import android.media.MediaPlayer
@@ -12,7 +11,6 @@ import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.widget.FrameLayout
-import android.widget.ImageView
 import java.io.File
 import java.io.IOException
 
@@ -20,11 +18,9 @@ private const val TAG = "PortalMuse"
 
 /** Adapted for the round dashboard portrait. Keep the last frame during tab changes. */
 @SuppressLint("ViewConstructor")
-class AvatarView(context: Context) : FrameLayout(context), TextureView.SurfaceTextureListener {
-
-
-    private val still = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-    private val video = TextureView(context).apply { alpha = 0f }
+class AvatarView(context: Context) : FrameLayout(context) {
+    private var video: TextureView? = null
+    private var previous: TextureView? = null
     private var files: AvatarFiles? = null
     private var surface: Surface? = null
     private var player: MediaPlayer? = null
@@ -46,37 +42,19 @@ class AvatarView(context: Context) : FrameLayout(context), TextureView.SurfaceTe
             }
         }
 
-    init {
-        addView(still, LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        addView(video, LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        video.surfaceTextureListener = this
-        visibility = View.GONE
-    }
+    init { visibility = View.GONE }
 
-    /** Reads the files again; the view hides when there is no avatar. */
     fun reload() {
+        clearLayers()
         files = AvatarStore.current(context)
-        val image = files?.takeIf { it.idle != null }?.image
-        visibility = if (image == null) View.GONE else View.VISIBLE
-        still.setImageBitmap(image?.let(::decode))
-        release()
+        visibility = if (files?.idle == null) View.GONE else View.VISIBLE
         idleLoops = 0
         remaining.clear()
         apply()
     }
 
-    private fun decode(file: File) = BitmapFactory.Options().let { options ->
-        options.inJustDecodeBounds = true
-        BitmapFactory.decodeFile(file.path, options)
-        var sample = 1
-        while (maxOf(options.outWidth, options.outHeight) / sample > 1024) sample *= 2
-        options.inJustDecodeBounds = false
-        options.inSampleSize = sample
-        BitmapFactory.decodeFile(file.path, options)
-    }
-
     private fun apply() {
-        if (!active) return
+        if (!active || !isAttachedToWindow) return
         if (player != null) {
             if (ready) player?.start()
             return
@@ -109,10 +87,57 @@ class AvatarView(context: Context) : FrameLayout(context), TextureView.SurfaceTe
     }
 
     private fun play(file: File) {
-        val target = surface ?: return
-        // Hold the last rendered frame until the next clip is ready, then blend the cut.
-        if (video.isAvailable && video.alpha > 0f) video.bitmap?.let { still.setImageBitmap(it) }
+        // Keep the previous texture with its original crop. A new surface never contains
+        // pixels from the preceding clip, even when the two videos have different sizes.
         release()
+        video?.let { old ->
+            old.animate().cancel()
+            if (old.alpha > .5f) {
+                previous?.let { removeView(it) }
+                old.alpha = 1f
+                previous = old
+            } else removeView(old)
+        }
+        val layer = TextureView(context)
+        video = layer
+        // A fully transparent TextureView can skip frame callbacks on Android 10.
+        layer.alpha = .005f
+        layer.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            private var shown = false
+
+            override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
+                if (layer !== video) return
+                val target = Surface(texture)
+                surface = target
+                prepare(file, target, layer)
+            }
+
+            override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {
+                if (shown || video !== layer || !ready) return
+                val mp = player ?: return
+                if (!crop(layer, mp.videoWidth, mp.videoHeight)) return
+                shown = true
+                layer.animate().alpha(1f).setDuration(180).withEndAction {
+                    if (video === layer) {
+                        previous?.let { removeView(it) }
+                        previous = null
+                    }
+                }.start()
+            }
+
+            override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) {
+                if (video === layer && ready) player?.let { crop(layer, it.videoWidth, it.videoHeight) }
+            }
+
+            override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+                if (video === layer) release()
+                return true
+            }
+        }
+        addView(layer, LayoutParams(MATCH_PARENT, MATCH_PARENT))
+    }
+
+    private fun prepare(file: File, target: Surface, layer: TextureView) {
         val created = MediaPlayer()
         player = created
         playing = file
@@ -121,14 +146,10 @@ class AvatarView(context: Context) : FrameLayout(context), TextureView.SurfaceTe
             created.setSurface(target)
             created.setOnCompletionListener(::nextClip)
             created.setVolume(0f, 0f)
-            created.setOnVideoSizeChangedListener { mp, width, height -> if (mp === player) crop(width, height) }
-            created.setOnInfoListener { mp, what, _ ->
-                if (mp === player && what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START)
-                    video.animate().alpha(1f).setDuration(180).start()
-                false
-            }
+            created.setOnVideoSizeChangedListener { mp, w, h -> if (mp === player) crop(layer, w, h) }
             created.setOnPreparedListener {
                 if (it === player) {
+                    crop(layer, it.videoWidth, it.videoHeight)
                     ready = true
                     if (active) it.start()
                 }
@@ -153,8 +174,8 @@ class AvatarView(context: Context) : FrameLayout(context), TextureView.SurfaceTe
 
     // The idle file is already a close-up. The stretch is full body, and the portrait
     // reactions have space above the head. Match the eyes at about 40% of the circle.
-    private fun crop(width: Int, height: Int) {
-        if (width <= 0 || height <= 0 || video.width == 0 || video.height == 0) return
+    private fun crop(video: TextureView, width: Int, height: Int): Boolean {
+        if (width <= 0 || height <= 0 || video.width == 0 || video.height == 0) return false
         val (zoom, eyeLine) = when {
             playing?.name == "waking.mp4" -> 1.92f to .225f
             height > width * 1.4f -> 1.32f to .34f
@@ -168,35 +189,33 @@ class AvatarView(context: Context) : FrameLayout(context), TextureView.SurfaceTe
             setScale(width * scale / video.width, height * scale / video.height)
             postTranslate(dx, dy)
         })
+        return true
     }
 
     private fun release() {
         ready = false
-        video.animate().cancel()
         player?.release()
         player = null
-        playing = null
-        video.alpha = 0f
-    }
-
-    override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
-        surface = Surface(texture)
-        apply()
-    }
-
-    override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
-        release()
         surface?.release()
         surface = null
-        return true
+        playing = null
     }
 
-    override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = Unit
+    private fun clearLayers() {
+        release()
+        video?.animate()?.cancel()
+        video = null
+        previous = null
+        removeAllViews()
+    }
 
-    override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (active) apply()
+    }
 
     override fun onDetachedFromWindow() {
-        release()
+        clearLayers()
         super.onDetachedFromWindow()
     }
 }
