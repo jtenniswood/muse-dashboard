@@ -255,16 +255,16 @@ public final class PortalHomeActivity extends Activity {
         LinearLayout details = new LinearLayout(this);
         details.setOrientation(LinearLayout.VERTICAL);
         row.addView(details, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView title = text("Pair for visual updates", 29, 700, CardColors.DEFAULT.text);
+        TextView title = text("Pair for visual updates", 29, 700, CardColors.TEXT);
         title.setPadding(0, dp(6), 0, dp(8));
         title.setAccessibilityHeading(true);
         details.addView(title);
-        TextView instructions = text("Scan the QR code with your phone to get your SDK token.", 17, 400, CardColors.DEFAULT.detail);
+        TextView instructions = text("Scan the QR code with your phone to get your SDK token.", 17, 400, CardColors.DETAIL);
         instructions.setLineSpacing(dp(3), 1f);
         LinearLayout.LayoutParams description = new LinearLayout.LayoutParams(-1, -2);
         description.topMargin = dp(6);
         details.addView(instructions, description);
-        pairingStatus = text("", 16, 600, CardColors.DEFAULT.detail);
+        pairingStatus = text("", 16, 600, CardColors.DETAIL);
         pairingStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         pairingStatus.setVisibility(View.GONE);
         details.addView(pairingStatus);
@@ -288,9 +288,10 @@ public final class PortalHomeActivity extends Activity {
         setup.setAllCaps(false);
         setup.setTextSize(17);
         setup.setTypeface(Typeface.create(font, 600, false));
-        setup.setTextColor(CardColors.DEFAULT.text);
+        setup.setTextColor(CardColors.TEXT);
         setup.setMinHeight(dp(52));
-        setup.setBackground(buttonBackground(26));
+        setup.setBackground(new RippleDrawable(ColorStateList.valueOf(CardColors.RIPPLE),
+                shape(CardColors.CONTROL, Color.TRANSPARENT, 26), null));
         setup.setOnClickListener(view -> startActivity(new Intent(this, MainActivity.class)
                 .putExtra(MainActivity.OPEN_PAIRING, true)));
         LinearLayout.LayoutParams setupBounds = new LinearLayout.LayoutParams(-1, -2);
@@ -319,9 +320,9 @@ public final class PortalHomeActivity extends Activity {
     private LinearLayout homeCard(String label) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(shape(CardColors.DEFAULT.surface, Color.TRANSPARENT, 30));
+        card.setBackground(shape(CardColors.SURFACE, Color.TRANSPARENT, 30));
         card.setPadding(dp(36), dp(28), dp(36), dp(34));
-        TextView source = text(label, 29, 650, CardColors.DEFAULT.detail);
+        TextView source = text(label, 29, 650, CardColors.DETAIL);
         source.setPadding(0, dp(8), 0, dp(12));
         LinearLayout.LayoutParams sourceBounds = new LinearLayout.LayoutParams(-1, -2);
         sourceBounds.bottomMargin = dp(10);
@@ -345,8 +346,8 @@ public final class PortalHomeActivity extends Activity {
 
     private void styleTab(Button view, boolean selected) {
         view.setSelected(selected);
-        view.setTextColor(selected ? 0xff101d2b : TEXT);
-        view.setBackground(selected ? shape(0xffbad5f0, 0xffbad5f0, 34) : null);
+        view.setTextColor(selected ? CardColors.TEXT : TEXT);
+        view.setBackground(selected ? shape(CardColors.SURFACE, CardColors.SURFACE, 34) : null);
     }
 
     private void updateJollyAnimation() {

@@ -26,6 +26,11 @@ public final class DashboardTest extends Instrumentation {
         if (result.getBoolean("ok") != success) throw new AssertionError(name + " " + result);
     }
     private void check(boolean ok) { if (!ok) throw new AssertionError(); }
+    private double contrast(int text, int background) {
+        double a = android.graphics.Color.luminance(text);
+        double b = android.graphics.Color.luminance(background);
+        return (Math.max(a,b) + .05) / (Math.min(a,b) + .05);
+    }
     private TextView find(View view, String text) {
         if (view instanceof TextView && text.contentEquals(((TextView)view).getText())) return (TextView)view;
         if (view instanceof ViewGroup) {
@@ -196,24 +201,25 @@ public final class DashboardTest extends Instrumentation {
                     check(Math.abs(feed.getTop() - bounds.centerY()) <= 1);
                     int fadeEnd = feed.getTop() + feed.getVerticalFadingEdgeLength();
                     check(fadeEnd >= bounds.bottom + 70 * density && fadeEnd <= bounds.bottom + 90 * density);
-                    java.util.Set<Integer> surfaces = new java.util.HashSet<>();
-                    java.util.Set<Integer> headings = new java.util.HashSet<>();
+                    ViewGroup stack = (ViewGroup)tile(root,"Reminders").getParent();
+                    for (int i=0;i<stack.getChildCount();i++) {
+                        android.graphics.drawable.GradientDrawable surface =
+                                (android.graphics.drawable.GradientDrawable)stack.getChildAt(i).getBackground();
+                        check(surface.getColor().getDefaultColor() == 0xffbad5f0);
+                    }
                     for (String[] sample : new String[][]{{"Reminders","Pick up parcel"}, {"To-do","Buy apples"},
                             {"New emails","Check in by 5pm."}, {"Weather","Snow"}, {"Calendar","Walk"}}) {
                         String topic = sample[0];
                         android.graphics.drawable.GradientDrawable card =
                                 (android.graphics.drawable.GradientDrawable)tile(root,topic).getBackground();
                         int background = card.getColor().getDefaultColor();
-                        check(surfaces.add(background));
                         TextView title = find(root,topic);
                         TextView body = find(root,sample[1]);
                         int heading = title.getCurrentTextColor();
-                        check(headings.add(heading));
+                        check(heading == 0xff1c3e63 && body.getCurrentTextColor() == 0xff101d2b);
                         check(title.getTypeface().getWeight() >= 600 && body.getTypeface().getWeight() == 400);
-                        check((android.graphics.Color.luminance(body.getCurrentTextColor()) + .05f)
-                                / (android.graphics.Color.luminance(background) + .05f) >= 8);
-                        check((android.graphics.Color.luminance(heading) + .05f)
-                                / (android.graphics.Color.luminance(background) + .05f) >= 7);
+                        check(contrast(body.getCurrentTextColor(), background) >= 8);
+                        check(contrast(heading, background) >= 7);
                     }
                     feed.scrollTo(0,0);
                     Method callState = dashboard.getDeclaredMethod("callState", Runnable.class);
