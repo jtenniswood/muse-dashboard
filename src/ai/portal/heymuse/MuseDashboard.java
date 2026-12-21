@@ -26,6 +26,8 @@ import kotlin.Unit;
 /** Home scrolls independently of the Apps grid. The portrait floats below the tabs. */
 final class MuseDashboard extends FrameLayout {
     private static final int BUBBLE_SP = 30;
+    private static final int DOCK_CENTER_DP = 82;
+    private static final int DOCK_RADIUS_DP = 74;
     private static final String RETURN_TO_CALL = "Switch back to Muse";
     private final JollyPortrait headset;
     private Runnable resumeCall;
@@ -60,10 +62,11 @@ final class MuseDashboard extends FrameLayout {
         int cardsTop = portraitTop + diameter + dp(shortScreen ? 56 : 100);
         // Finish shrinking before the first card scrolls behind the portrait.
         collapseDistance = cardsTop - dp(174);
-        feed = new DashboardFeed(context, font, cards, cardsTop, pairingCard);
-        feed.setFadingEdgeLength(dp(208));
+        // Keep the feed's first card in place, but end the fade at the docked chin.
+        int dockBottom = dp(DOCK_CENTER_DP + DOCK_RADIUS_DP);
+        feed = new DashboardFeed(context, font, cards, cardsTop - dockBottom, pairingCard);
         LayoutParams bounds = new LayoutParams(-1, -1);
-        bounds.topMargin = inset;
+        bounds.topMargin = inset + dockBottom;
         addView(feed, bounds);
 
         portrait = new FrameLayout(context);
@@ -183,10 +186,10 @@ final class MuseDashboard extends FrameLayout {
     private void position() {
         float t = Math.min(1, Math.max(0, feed.getScrollY() / (float) collapseDistance));
         float x = getWidth() * .5f;
-        float dock = inset + dp(82);
+        float dock = inset + dp(DOCK_CENTER_DP);
         float center = inset + portraitTop + diameter * .5f;
         place(portrait, x, center + (dock - center) * t,
-                1 - t + t * dp(148) / diameter);
+                1 - t + t * dp(2 * DOCK_RADIUS_DP) / diameter);
         float bubbleY = center - diameter * .5f - dp(message == null ? 66 : 86);
         float fade = Math.min(1, t * 3.5f);
         bubble.setVisibility(fade >= 1 ? INVISIBLE : VISIBLE);
@@ -205,12 +208,13 @@ final class MuseDashboard extends FrameLayout {
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
-            tracking = event.getY() >= inset && (hit(portrait, event) || (bubble.isClickable() && hit(bubble, event)));
+            tracking = event.getY() >= inset && (event.getY() < feed.getTop()
+                    || hit(portrait, event) || (bubble.isClickable() && hit(bubble, event)));
             downY = event.getY();
         }
         if (tracking) {
             MotionEvent copy = MotionEvent.obtain(event);
-            copy.offsetLocation(0, -inset);
+            copy.offsetLocation(0, -feed.getTop());
             boolean drag = Float.isNaN(downY) || (action == MotionEvent.ACTION_MOVE &&
                     Math.abs(event.getY() - downY) > ViewConfiguration.get(getContext()).getScaledTouchSlop());
             if (drag && !Float.isNaN(downY)) {
@@ -228,7 +232,8 @@ final class MuseDashboard extends FrameLayout {
             copy.recycle();
             if (drag) return true;
         }
-        return super.dispatchTouchEvent(event);
+        // Keep receiving drags that start in the empty space beside the docked portrait.
+        return super.dispatchTouchEvent(event) || tracking;
     }
 
     private boolean hit(View v, MotionEvent e) {

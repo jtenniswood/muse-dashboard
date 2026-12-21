@@ -122,7 +122,8 @@ public final class DashboardTest extends Instrumentation {
                     android.widget.ScrollView feed = (android.widget.ScrollView)scene.getChildAt(0);
                     View avatar = scene.getChildAt(1);
                     TextView greeting = (TextView)scene.getChildAt(2);
-                    check(greeting.getY() - feed.getTop() >= 28);
+                    float density = ctx.getResources().getDisplayMetrics().density;
+                    check(greeting.getY() >= 176 * density);
                     check(avatar.getY() > greeting.getY() + greeting.getHeight());
                     // getHitRect ignores transforms on an unattached test view.
                     android.graphics.RectF bounds = new android.graphics.RectF(0, 0, avatar.getWidth(), avatar.getHeight());
@@ -134,7 +135,13 @@ public final class DashboardTest extends Instrumentation {
                     avatar.getMatrix().mapRect(bounds);
                     if (Math.abs(bounds.centerX()-400) > 1 || bounds.top <= 130 || bounds.width() < 140)
                         throw new AssertionError("Portrait "+bounds+" at "+feed.getScrollY());
-                    check(feed.isVerticalFadingEdgeEnabled() && feed.getVerticalFadingEdgeLength() >= 200);
+                    check(feed.isVerticalFadingEdgeEnabled() && feed.getVerticalFadingEdgeLength() > 0
+                            && feed.getVerticalFadingEdgeLength() <= 80 * density);
+                    check(Math.abs(feed.getTop() - bounds.bottom) <= 1);
+                    check(find(root,"Reminders").getCurrentTextColor() == 0xffffbd93);
+                    check(find(root,"To-do").getCurrentTextColor() == 0xff91e5cf);
+                    check(find(root,"New emails").getCurrentTextColor() == 0xffcfbaff);
+                    check(find(root,"Weather").getCurrentTextColor() == 0xff96ccff);
                     feed.scrollTo(0,0);
                     Method callState = dashboard.getDeclaredMethod("callState", Runnable.class);
                     callState.setAccessible(true);
@@ -154,7 +161,7 @@ public final class DashboardTest extends Instrumentation {
                             || greeting.getText().toString().startsWith("Say ")));
                     root.measure(w,h);
                     root.layout(0,0,800,1280);
-                    check(greeting.getY() - feed.getTop() >= 68);
+                    check(greeting.getY() >= 216 * density);
                     check(greeting.getTextSize() >= 29 * ctx.getResources().getDisplayMetrics().scaledDensity);
                     check(greeting.getLayout().getEllipsisCount(0) == 0);
                     check(find(root,"Check in by 5pm.") != null);
