@@ -140,13 +140,21 @@ public final class DashboardTest extends Instrumentation {
                     int fadeEnd = feed.getTop() + feed.getVerticalFadingEdgeLength();
                     check(fadeEnd >= bounds.bottom + 70 * density && fadeEnd <= bounds.bottom + 90 * density);
                     java.util.Set<Integer> surfaces = new java.util.HashSet<>();
-                    int heading = find(root,"Reminders").getCurrentTextColor();
-                    for (String topic : new String[]{"Reminders", "To-do", "New emails", "Weather", "Calendar"}) {
+                    java.util.Set<Integer> headings = new java.util.HashSet<>();
+                    for (String[] sample : new String[][]{{"Reminders","Pick up parcel"}, {"To-do","Buy apples"},
+                            {"New emails","Check in by 5pm."}, {"Weather","Snow"}, {"Calendar","Walk"}}) {
+                        String topic = sample[0];
                         android.graphics.drawable.GradientDrawable card =
                                 (android.graphics.drawable.GradientDrawable)tile(root,topic).getBackground();
                         int background = card.getColor().getDefaultColor();
                         check(surfaces.add(background));
-                        check(find(root,topic).getCurrentTextColor() == heading);
+                        TextView title = find(root,topic);
+                        TextView body = find(root,sample[1]);
+                        int heading = title.getCurrentTextColor();
+                        check(headings.add(heading));
+                        check(title.getTypeface().getWeight() >= 600 && body.getTypeface().getWeight() == 400);
+                        check((android.graphics.Color.luminance(body.getCurrentTextColor()) + .05f)
+                                / (android.graphics.Color.luminance(background) + .05f) >= 8);
                         check((android.graphics.Color.luminance(heading) + .05f)
                                 / (android.graphics.Color.luminance(background) + .05f) >= 7);
                     }

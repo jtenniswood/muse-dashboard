@@ -18,13 +18,14 @@ import java.text.DecimalFormat;
 
 /** Native dashboard artwork. The phone supplies data and a preset, never executable content. */
 final class DashboardGraphic extends View {
+    private final CardColors colors;
     private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final ValueAnimator animator = ValueAnimator.ofFloat(0, 1);
     private final LinearGradient sky = new LinearGradient(0, 42, 0, 190,
             0xffb1e9ff, 0xff6499f7, Shader.TileMode.CLAMP);
     private final LinearGradient sunshine = new LinearGradient(0, 50, 0, 170,
-            CardColors.TEXT, CardColors.ACCENT, Shader.TileMode.CLAMP);
+            CardColors.DEFAULT.text, CardColors.ACCENT, Shader.TileMode.CLAMP);
     private String kind;
     private boolean looping;
     private float phase;
@@ -32,8 +33,9 @@ final class DashboardGraphic extends View {
     private float[] values;
     private String[] labels;
 
-    DashboardGraphic(Context context, Typeface font) {
+    DashboardGraphic(Context context, Typeface font, CardColors colors) {
         super(context);
+        this.colors = colors;
         ink.setStrokeCap(Paint.Cap.ROUND);
         ink.setTypeface(Typeface.create(font, 600, false));
         ink.setTextAlign(Paint.Align.CENTER);
@@ -100,7 +102,7 @@ final class DashboardGraphic extends View {
             c.drawArc(220, 20, 400, 200, -90, 3.6f * values[0] * progress, false, ink);
             ink.setStyle(Paint.Style.FILL);
             ink.setTextSize(44);
-            ink.setColor(CardColors.TEXT);
+            ink.setColor(colors.text);
             c.drawText(labels[0] + "%", 310, 124, ink);
         } else chart(c, progress);
     }
@@ -126,7 +128,7 @@ final class DashboardGraphic extends View {
                 c.drawRoundRect(x - width, y, x + width, 196, 8, 8, ink);
                 ink.setShader(null);
             }
-            ink.setColor(CardColors.TEXT);
+            ink.setColor(colors.text);
             ink.setTextSize(Math.min(28, (step - 4) / (labels[i].length() * .7f)));
             c.drawText(labels[i], x, y - 15, ink);
         }
@@ -150,7 +152,7 @@ final class DashboardGraphic extends View {
             path.moveTo(15, -89);
             path.cubicTo(-125, -70, -82, 129, 83, 54);
             path.cubicTo(-5, 49, -28, -40, 15, -89);
-            ink.setColor(CardColors.DETAIL);
+            ink.setColor(colors.detail);
             c.drawPath(path, ink);
             ink.setColor(0xffcddeff);
             c.drawCircle(62, -48, 6, ink);
@@ -161,7 +163,7 @@ final class DashboardGraphic extends View {
             c.save();
             c.translate(clear ? 310 : 266, clear ? 110 : 92);
             c.rotate(angle / 12);
-            ink.setColor(CardColors.DETAIL);
+            ink.setColor(colors.detail);
             ink.setStrokeWidth(9);
             for (int ray = 0; ray < 12; ray++) {
                 c.drawLine(0, 74, 0, 94, ink);

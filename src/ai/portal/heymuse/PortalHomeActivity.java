@@ -255,16 +255,16 @@ public final class PortalHomeActivity extends Activity {
         LinearLayout details = new LinearLayout(this);
         details.setOrientation(LinearLayout.VERTICAL);
         row.addView(details, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView title = text("Pair for visual updates", 29, 700, TEXT);
+        TextView title = text("Pair for visual updates", 29, 700, CardColors.DEFAULT.text);
         title.setPadding(0, dp(6), 0, dp(8));
         title.setAccessibilityHeading(true);
         details.addView(title);
-        TextView instructions = text("Scan the QR code with your phone to get your SDK token.", 17, 400, MUTED);
+        TextView instructions = text("Scan the QR code with your phone to get your SDK token.", 17, 400, CardColors.DEFAULT.detail);
         instructions.setLineSpacing(dp(3), 1f);
         LinearLayout.LayoutParams description = new LinearLayout.LayoutParams(-1, -2);
         description.topMargin = dp(6);
         details.addView(instructions, description);
-        pairingStatus = text("", 16, 600, ACTIVE);
+        pairingStatus = text("", 16, 600, CardColors.DEFAULT.detail);
         pairingStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         pairingStatus.setVisibility(View.GONE);
         details.addView(pairingStatus);
@@ -288,7 +288,7 @@ public final class PortalHomeActivity extends Activity {
         setup.setAllCaps(false);
         setup.setTextSize(17);
         setup.setTypeface(Typeface.create(font, 600, false));
-        setup.setTextColor(TEXT);
+        setup.setTextColor(CardColors.DEFAULT.text);
         setup.setMinHeight(dp(52));
         setup.setBackground(buttonBackground(26));
         setup.setOnClickListener(view -> startActivity(new Intent(this, MainActivity.class)
@@ -319,9 +319,9 @@ public final class PortalHomeActivity extends Activity {
     private LinearLayout homeCard(String label) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(shape(CardColors.SURFACE, Color.TRANSPARENT, 30));
+        card.setBackground(shape(CardColors.DEFAULT.surface, Color.TRANSPARENT, 30));
         card.setPadding(dp(36), dp(28), dp(36), dp(34));
-        TextView source = text(label, 29, 650, CardColors.DETAIL);
+        TextView source = text(label, 29, 650, CardColors.DEFAULT.detail);
         source.setPadding(0, dp(8), 0, dp(12));
         LinearLayout.LayoutParams sourceBounds = new LinearLayout.LayoutParams(-1, -2);
         sourceBounds.bottomMargin = dp(10);
