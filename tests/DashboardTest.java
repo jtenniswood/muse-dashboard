@@ -46,13 +46,23 @@ public final class DashboardTest extends Instrumentation {
         View mail = tile(root, "New emails");
         int height = mail.getHeight();
         check(find(mail, "Lunch moved to noon.") != null);
-        check(find(mail, "Show more").performClick());
+        TextView more = find(mail, "Show more");
+        check(more.getParent() == mail && more.getBottom() == height - mail.getPaddingBottom());
+        check(Math.abs(more.getLeft() + more.getRight() - mail.getWidth()) <= 1);
+        check(more.performClick());
         root.measure(w,h);
         root.layout(0,0,800,1280);
         check(mail.getHeight() > height);
         check(find(tile(root, "Weather"), "Show more").getVisibility() == View.VISIBLE);
         check(find(tile(root, "Reminders"), "Show more").getVisibility() == View.GONE);
-        check(find(mail, "Show less").performClick());
+        TextView less = find(mail, "Show less");
+        check(less.getBottom() == mail.getHeight() - mail.getPaddingBottom());
+        android.widget.ScrollView feed = (android.widget.ScrollView)((ViewGroup)root).getChildAt(0);
+        feed.scrollTo(0, 700);
+        check(less.performClick());
+        check(feed.getScrollY() == feed.getChildAt(0).getPaddingTop() + mail.getTop()
+                - feed.getVerticalFadingEdgeLength());
+        feed.scrollTo(0,0);
         root.measure(w,h);
         root.layout(0,0,800,1280);
         check(mail.getHeight() == height);

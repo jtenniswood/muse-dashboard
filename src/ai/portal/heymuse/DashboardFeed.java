@@ -165,21 +165,6 @@ final class DashboardFeed extends ScrollView {
                 count.setBackground(badge);
                 row.addView(count);
             }
-            toggle = label("", 20, 600, CardColors.DETAIL);
-            toggle.setGravity(Gravity.CENTER);
-            toggle.setPadding(dp(18), 0, dp(18), 0);
-            toggle.setSingleLine();
-            GradientDrawable pill = new GradientDrawable();
-            pill.setColor(CardColors.BADGE);
-            pill.setCornerRadius(dp(26));
-            toggle.setBackground(new RippleDrawable(ColorStateList.valueOf(0x4088bbff), pill, null));
-            toggle.setOnClickListener(v -> {
-                if (expanded) expandedTopics.remove(key); else expandedTopics.add(key);
-                setExpanded(!expanded);
-            });
-            LinearLayout.LayoutParams button = new LinearLayout.LayoutParams(-2, dp(52));
-            button.leftMargin = dp(14);
-            row.addView(toggle, button);
             TextView dismiss = label("×", 23, 400, CardColors.MUTED);
             dismiss.setContentDescription("Dismiss " + id);
             dismiss.setGravity(Gravity.CENTER);
@@ -219,6 +204,30 @@ final class DashboardFeed extends ScrollView {
                 preview(caption, 3);
                 addView(caption);
             }
+            toggle = label("", 20, 600, CardColors.DETAIL);
+            toggle.setGravity(Gravity.CENTER);
+            toggle.setPadding(dp(24), 0, dp(24), 0);
+            toggle.setSingleLine();
+            GradientDrawable pill = new GradientDrawable();
+            pill.setColor(CardColors.BADGE);
+            pill.setCornerRadius(dp(26));
+            toggle.setBackground(new RippleDrawable(ColorStateList.valueOf(0x4088bbff), pill, null));
+            toggle.setOnClickListener(v -> {
+                if (expanded) {
+                    expandedTopics.remove(key);
+                    // A long card's footer can be several screens below its title.
+                    int top = stack.getTop() + getTop();
+                    int target = Math.max(0, top - DashboardFeed.this.getVerticalFadingEdgeLength());
+                    if (DashboardFeed.this.getScrollY() > target) DashboardFeed.this.scrollTo(0, target);
+                } else {
+                    expandedTopics.add(key);
+                }
+                setExpanded(!expanded);
+            });
+            LinearLayout.LayoutParams button = new LinearLayout.LayoutParams(-2, dp(52));
+            button.gravity = Gravity.CENTER_HORIZONTAL;
+            button.topMargin = dp(14);
+            addView(toggle, button);
             setExpanded(expandedTopics.contains(key));
         }
 
@@ -459,7 +468,7 @@ final class DashboardFeed extends ScrollView {
                     if (image == null) {
                         imageId = null;
                         picture.setVisibility(GONE);
-                        addView(label("Image unavailable", 22, 500, CardColors.DETAIL));
+                        addView(label("Image unavailable", 22, 500, CardColors.DETAIL), indexOfChild(picture));
                         return;
                     }
                     picture.setImageDrawable(image);
