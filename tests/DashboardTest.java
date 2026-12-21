@@ -205,11 +205,17 @@ public final class DashboardTest extends Instrumentation {
                     int fadeEnd = feed.getTop() + feed.getVerticalFadingEdgeLength();
                     check(fadeEnd >= bounds.bottom + 70 * density && fadeEnd <= bounds.bottom + 90 * density);
                     ViewGroup stack = (ViewGroup)tile(root,"Reminders").getParent();
+                    java.util.Set<Integer> shades = new java.util.HashSet<>();
                     for (int i=0;i<stack.getChildCount();i++) {
                         android.graphics.drawable.GradientDrawable surface =
                                 (android.graphics.drawable.GradientDrawable)stack.getChildAt(i).getBackground();
-                        check(surface.getColor().getDefaultColor() == 0xffbad5f0);
+                        int blue = surface.getColor().getDefaultColor();
+                        check(android.graphics.Color.blue(blue) > android.graphics.Color.green(blue)
+                                && android.graphics.Color.green(blue) > android.graphics.Color.red(blue));
+                        check(contrast(0xff101d2b,blue) >= 8 && contrast(0xff102f51,blue) >= 7);
+                        shades.add(blue);
                     }
+                    check(shades.size() == 8 && shades.contains(0xffbad5f0));
                     for (String[] sample : new String[][]{{"Reminders","Pick up parcel"}, {"To-do","Buy apples"},
                             {"New emails","Check in by 5pm."}, {"Weather","Snow"}, {"Family","Walk"}}) {
                         String topic = sample[0];
@@ -219,7 +225,7 @@ public final class DashboardTest extends Instrumentation {
                         TextView title = find(root,topic);
                         TextView body = find(root,sample[1]);
                         int heading = title.getCurrentTextColor();
-                        check(heading == 0xff1c3e63 && body.getCurrentTextColor() == 0xff101d2b);
+                        check(heading == 0xff102f51 && body.getCurrentTextColor() == 0xff101d2b);
                         check(title.getTypeface().getWeight() >= 600 && body.getTypeface().getWeight() == 400);
                         check(contrast(body.getCurrentTextColor(), background) >= 8);
                         check(contrast(heading, background) >= 7);
@@ -352,7 +358,8 @@ public final class DashboardTest extends Instrumentation {
             send("show_image", "{topic:'Run',data:'invalid'}",false);
             check(list().getJSONObject(0).getString("graphic").equals("bars"));
             // Two-frame GIF, two colours, one pixel, no external network requests.
-            send("show_image","{topic:'Icon',data:'R0lGODlhAQABAIAAAAAAAP///yH5BAAKAAAALAAAAAABAAEAAAICRAEAIfkEAAoAAAAsAAAAAAEAAQAAAgJMAQA7'}",true);
+            String icon = "{topic:'Icon',data:'R0lGODlhAQABAIAAAAAAAP///yH5BAAKAAAALAAAAAABAAEAAAICRAEAIfkEAAoAAAAsAAAAAAEAAQAAAgJMAQA7'}";
+            send("show_image",icon,true);
             String id = list().getJSONObject(0).getString("image");
             check(type.getMethod("loadImage",String.class).invoke(cards,id) instanceof AnimatedImageDrawable);
             send("clear_card", "{topic:'Icon'}",true);
@@ -375,10 +382,12 @@ public final class DashboardTest extends Instrumentation {
             send("show_todos", "{items:[{text:'Buy apples',done:false}]}",true);
             check(!list().getJSONObject(0).getJSONArray("items").getJSONObject(0).getBoolean("done"));
             check(list().length()==6);
+            send("show_image",icon,true);
             send("show_card","{title:'Travel',body:'Train is on time'}",true);
             send("show_emails","{emails:[{sender:'Jo',summary:'Check in by 5pm.',time:'Now',preview:'Private raw text'},{sender:'Pat',summary:'Lunch moved to noon.'}]}",true);
             check(list().getJSONObject(0).getString("topic").equals("New emails"));
             checkDashboard(ctx);
+            send("clear_card","{topic:'Icon'}",true);
             send("clear_card","{topic:'Travel'}",true);
             check(!list().getJSONObject(0).getJSONArray("emails").getJSONObject(0).has("preview"));
             send("show_emails","{emails:[{sender:'Jo',subject:'Hello',preview:'Raw'}]}",false);

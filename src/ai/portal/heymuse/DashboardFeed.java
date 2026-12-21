@@ -142,7 +142,8 @@ final class DashboardFeed extends ScrollView {
             super(DashboardFeed.this.getContext());
             setOrientation(VERTICAL);
             GradientDrawable surface = new GradientDrawable();
-            surface.setColor(CardColors.SURFACE);
+            String type = card.optString("type");
+            surface.setColor(CardColors.surfaceFor(type, card.has("image"), card.has("graphic")));
             surface.setCornerRadius(dp(30));
             setBackground(surface);
             setPadding(dp(36), dp(28), dp(36), dp(34));
@@ -160,7 +161,7 @@ final class DashboardFeed extends ScrollView {
             header.setAccessibilityHeading(true);
             preview(header, 2);
             row.addView(header, new LinearLayout.LayoutParams(0, -2, 1f));
-            if ("emails".equals(card.optString("type"))) {
+            if ("emails".equals(type)) {
                 TextView count = label(String.valueOf(card.optJSONArray("emails").length()), 21, 700, CardColors.TEXT);
                 count.setPadding(dp(12), dp(3), dp(12), dp(3));
                 GradientDrawable badge = new GradientDrawable();
@@ -177,7 +178,7 @@ final class DashboardFeed extends ScrollView {
             row.addView(dismiss, new LinearLayout.LayoutParams(dp(56), dp(56)));
             graphic = new DashboardGraphic(getContext(), font);
             graphic.bind(card);
-            switch (card.optString("type")) {
+            switch (type) {
                 case "emails": emails(card.optJSONArray("emails")); break;
                 case "calendar": agenda(card.optJSONArray("events")); break;
                 case "reminders":
