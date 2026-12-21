@@ -24,7 +24,7 @@ final class DashboardGraphic extends View {
     private final LinearGradient sky = new LinearGradient(0, 42, 0, 190,
             0xffb1e9ff, 0xff6499f7, Shader.TileMode.CLAMP);
     private final LinearGradient sunshine = new LinearGradient(0, 50, 0, 170,
-            0xffffe7ae, CardColors.PEACH, Shader.TileMode.CLAMP);
+            CardColors.TEXT, CardColors.ACCENT, Shader.TileMode.CLAMP);
     private String kind;
     private boolean looping;
     private float phase;
@@ -96,7 +96,7 @@ final class DashboardGraphic extends View {
             ink.setColor(CardColors.BADGE);
             ink.setStrokeWidth(18);
             c.drawCircle(310, 110, 90, ink);
-            ink.setColor(CardColors.MINT);
+            ink.setColor(CardColors.ACCENT);
             c.drawArc(220, 20, 400, 200, -90, 3.6f * values[0] * progress, false, ink);
             ink.setStyle(Paint.Style.FILL);
             ink.setTextSize(44);
@@ -161,7 +161,7 @@ final class DashboardGraphic extends View {
             c.save();
             c.translate(clear ? 310 : 266, clear ? 110 : 92);
             c.rotate(angle / 12);
-            ink.setColor(CardColors.PEACH);
+            ink.setColor(CardColors.DETAIL);
             ink.setStrokeWidth(9);
             for (int ray = 0; ray < 12; ray++) {
                 c.drawLine(0, 74, 0, 94, ink);

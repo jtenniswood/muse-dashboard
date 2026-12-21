@@ -7,20 +7,19 @@ final class CardColors {
     static final int BORDER = 0xff325984;
     static final int BADGE = 0xff205794;
     static final int ACCENT = 0xff96ccff;
-    static final int PEACH = 0xffffbd93;
-    static final int MINT = 0xff91e5cf;
-    static final int LAVENDER = 0xffcfbaff;
-    static final int MUTED = 0xff7696b9;
+    static final int MUTED = 0x8cdeecff;
+    static final int CONTROL = 0x23ffffff;
     static final int DETAIL = 0xffc5e2ff;
     static final int TEXT = 0xfff6faff;
 
-    static int accent(String type, String graphic) {
+    static int surface(String type, String graphic) {
         switch (type) {
-            case "reminders": return PEACH;
-            case "todos": return MINT;
-            case "calendar":
-            case "emails": return LAVENDER;
-            default: return "progress".equals(graphic) ? MINT : ACCENT;
+            case "reminders": return 0xff49304e;
+            case "todos": return 0xff124346;
+            case "calendar": return 0xff303563;
+            case "emails": return 0xff2d405a;
+            case "weather": return 0xff144269;
+            default: return "progress".equals(graphic) ? 0xff1b3e50 : SURFACE;
         }
     }
 }

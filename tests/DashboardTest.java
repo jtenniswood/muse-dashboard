@@ -138,10 +138,17 @@ public final class DashboardTest extends Instrumentation {
                     check(feed.isVerticalFadingEdgeEnabled() && feed.getVerticalFadingEdgeLength() > 0
                             && feed.getVerticalFadingEdgeLength() <= 80 * density);
                     check(Math.abs(feed.getTop() - bounds.bottom) <= 1);
-                    check(find(root,"Reminders").getCurrentTextColor() == 0xffffbd93);
-                    check(find(root,"To-do").getCurrentTextColor() == 0xff91e5cf);
-                    check(find(root,"New emails").getCurrentTextColor() == 0xffcfbaff);
-                    check(find(root,"Weather").getCurrentTextColor() == 0xff96ccff);
+                    java.util.Set<Integer> surfaces = new java.util.HashSet<>();
+                    int heading = find(root,"Reminders").getCurrentTextColor();
+                    for (String topic : new String[]{"Reminders", "To-do", "New emails", "Weather", "Calendar"}) {
+                        android.graphics.drawable.GradientDrawable card =
+                                (android.graphics.drawable.GradientDrawable)tile(root,topic).getBackground();
+                        int background = card.getColor().getDefaultColor();
+                        check(surfaces.add(background));
+                        check(find(root,topic).getCurrentTextColor() == heading);
+                        check((android.graphics.Color.luminance(heading) + .05f)
+                                / (android.graphics.Color.luminance(background) + .05f) >= 7);
+                    }
                     feed.scrollTo(0,0);
                     Method callState = dashboard.getDeclaredMethod("callState", Runnable.class);
                     callState.setAccessible(true);

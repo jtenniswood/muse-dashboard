@@ -125,7 +125,6 @@ final class DashboardFeed extends ScrollView {
     private final class Tile extends LinearLayout {
         private final DashboardGraphic graphic;
         private final String key;
-        private final int accent;
         private final TextView toggle;
         private final Map<TextView, Integer> previewLines = new HashMap<>();
         private int extraStart = -1, extraEnd;
@@ -140,7 +139,7 @@ final class DashboardFeed extends ScrollView {
             super(DashboardFeed.this.getContext());
             setOrientation(VERTICAL);
             GradientDrawable surface = new GradientDrawable();
-            surface.setColor(CardColors.SURFACE);
+            surface.setColor(CardColors.surface(card.optString("type"), card.optString("graphic")));
             surface.setCornerRadius(dp(30));
             setBackground(surface);
             setPadding(dp(36), dp(28), dp(36), dp(34));
@@ -148,21 +147,20 @@ final class DashboardFeed extends ScrollView {
             String topic = card.optString("topic");
             String id = topic.isEmpty() ? (title.isEmpty() ? "Muse" : title) : topic;
             key = id.trim().toLowerCase(java.util.Locale.ROOT);
-            accent = CardColors.accent(card.optString("type"), card.optString("graphic"));
             LinearLayout row = new LinearLayout(getContext());
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(0, dp(8), 0, dp(12));
             addView(row, new LinearLayout.LayoutParams(-1, -2));
-            TextView source = label(topic.isEmpty() ? "Muse update" : topic, 29, 650, accent);
+            TextView source = label(topic.isEmpty() ? "Muse update" : topic, 29, 650, CardColors.DETAIL);
             source.setAccessibilityHeading(true);
             source.setSingleLine();
             source.setEllipsize(android.text.TextUtils.TruncateAt.END);
             row.addView(source, new LinearLayout.LayoutParams(0, -2, 1f));
             if ("emails".equals(card.optString("type"))) {
-                TextView count = label(String.valueOf(card.optJSONArray("emails").length()), 21, 700, accent);
+                TextView count = label(String.valueOf(card.optJSONArray("emails").length()), 21, 700, CardColors.TEXT);
                 count.setPadding(dp(12), dp(3), dp(12), dp(3));
                 GradientDrawable badge = new GradientDrawable();
-                badge.setColor(CardColors.BADGE);
+                badge.setColor(CardColors.CONTROL);
                 badge.setCornerRadius(dp(18));
                 count.setBackground(badge);
                 row.addView(count);
@@ -206,12 +204,12 @@ final class DashboardFeed extends ScrollView {
                 preview(caption, 3);
                 addView(caption);
             }
-            toggle = label("", 20, 600, CardColors.DETAIL);
+            toggle = label("", 20, 600, CardColors.TEXT);
             toggle.setGravity(Gravity.CENTER);
             toggle.setPadding(dp(24), 0, dp(24), 0);
             toggle.setSingleLine();
             GradientDrawable pill = new GradientDrawable();
-            pill.setColor(CardColors.BADGE);
+            pill.setColor(CardColors.CONTROL);
             pill.setCornerRadius(dp(26));
             toggle.setBackground(new RippleDrawable(ColorStateList.valueOf(0x4088bbff), pill, null));
             toggle.setOnClickListener(v -> {
@@ -294,7 +292,7 @@ final class DashboardFeed extends ScrollView {
                 initial.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
                 GradientDrawable circle = new GradientDrawable();
                 circle.setShape(GradientDrawable.OVAL);
-                circle.setColor(CardColors.BADGE);
+                circle.setColor(CardColors.CONTROL);
                 initial.setBackground(circle);
                 line.addView(initial, new LinearLayout.LayoutParams(dp(52), dp(52)));
                 LinearLayout details = new LinearLayout(getContext());
@@ -329,7 +327,7 @@ final class DashboardFeed extends ScrollView {
                 JSONObject event = events.optJSONObject(i);
                 String day = event.optString("day");
                 if (!lastDay.equals(day)) {
-                    TextView date = label(day, 22, 650, accent);
+                    TextView date = label(day, 22, 650, CardColors.DETAIL);
                     date.setPadding(0, dp(16), 0, dp(6));
                     addView(date);
                     lastDay = day;
@@ -340,7 +338,7 @@ final class DashboardFeed extends ScrollView {
                         new LinearLayout.LayoutParams(dp(202), -2));
                 View bar = new View(getContext());
                 GradientDrawable stripe = new GradientDrawable();
-                stripe.setColor(accent);
+                stripe.setColor(CardColors.DETAIL);
                 stripe.setCornerRadius(dp(3));
                 bar.setBackground(stripe);
                 line.addView(bar, new LinearLayout.LayoutParams(dp(4), -1));
@@ -359,7 +357,7 @@ final class DashboardFeed extends ScrollView {
         private void checklist(JSONObject card, String id) {
             JSONArray items = card.optJSONArray("items");
             boolean tasks = "todos".equals(card.optString("type"));
-            TextView progress = label("", 22, 600, accent);
+            TextView progress = label("", 22, 600, CardColors.DETAIL);
             if (tasks) {
                 progress.setPadding(0, dp(4), 0, dp(8));
                 addView(progress);
@@ -373,9 +371,9 @@ final class DashboardFeed extends ScrollView {
                 line.setPadding(0, dp(15), 0, dp(15));
                 line.setMinimumHeight(dp(84));
                 android.widget.CheckBox check = new android.widget.CheckBox(getContext());
-                check.setButtonTintList(tasks ? ColorStateList.valueOf(accent) :
+                check.setButtonTintList(tasks ? ColorStateList.valueOf(CardColors.DETAIL) :
                         new ColorStateList(new int[][] {{android.R.attr.state_checked}, {}},
-                                new int[] {accent, CardColors.MUTED}));
+                                new int[] {CardColors.DETAIL, CardColors.MUTED}));
                 check.setFocusable(false);
                 check.setClickable(false);
                 check.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -387,7 +385,7 @@ final class DashboardFeed extends ScrollView {
                 TextView name = label(item.optString("text"), 26, 550, CardColors.TEXT);
                 if (i < 2) preview(name, 2);
                 details.addView(name);
-                TextView due = label("", 22, 600, accent);
+                TextView due = label("", 22, 600, CardColors.DETAIL);
                 if (item.has("due")) details.addView(due);
                 line.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
                 line.setBackground(new RippleDrawable(ColorStateList.valueOf(0x3088bbff), null, null));
