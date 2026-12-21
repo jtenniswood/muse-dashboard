@@ -67,17 +67,12 @@ public final class MuseButtons extends AccessibilityService {
 
     // Only report an observed call with a current recording session. Audio mode can linger
     // after Muse disconnects. Never press the Call button when returning to an existing call.
-    String currentCallLabel() {
-        if (phase != Phase.WATCHING || !sawCall) return null;
-        for (android.media.AudioRecordingConfiguration recording : audio.getActiveRecordingConfigurations()) {
-            if (recording.getClientAudioSource() == android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION)
-                return recording.isClientSilenced() ? "Mic paused" : "Live call";
-        }
-        return null;
+    boolean hasActiveCall() {
+        return phase == Phase.WATCHING && sawCall && WakeService.callUsingMicrophone(audio);
     }
 
     void resumeCall() {
-        if (currentCallLabel() == null) return;
+        if (!hasActiveCall()) return;
         Intent launch = getPackageManager().getLaunchIntentForPackage(MUSE);
         if (launch == null) return;
         try {

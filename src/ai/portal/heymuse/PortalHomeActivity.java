@@ -89,7 +89,6 @@ public final class PortalHomeActivity extends Activity {
     private String lastPairingStatus;
     private Button homeTab;
     private Button appsTab;
-    private Button callStatus;
     private MuseDashboard homeScene;
     private boolean homeSelected;
     private boolean dimmed;
@@ -138,10 +137,6 @@ public final class PortalHomeActivity extends Activity {
         appsBounds.leftMargin = dp(16);
         tabs.addView(appsTab, appsBounds);
 
-        callStatus = editorButton("Live call", this::resumeMuseCall);
-        callStatus.setVisibility(View.GONE);
-        callStatus.setBackground(shape(CardColors.SURFACE, CardColors.BORDER, 28));
-        header.addView(callStatus);
         TextClock clock = new TextClock(this);
         clock.setFormat12Hour("h:mm a");
         clock.setFormat24Hour("HH:mm");
@@ -204,7 +199,7 @@ public final class PortalHomeActivity extends Activity {
     }
 
     private void startMuseCall() {
-        if (MuseButtons.connected != null && MuseButtons.connected.currentCallLabel() != null) {
+        if (MuseButtons.connected != null && MuseButtons.connected.hasActiveCall()) {
             MuseButtons.connected.resumeCall();
             return;
         }
@@ -260,7 +255,8 @@ public final class PortalHomeActivity extends Activity {
         LinearLayout details = new LinearLayout(this);
         details.setOrientation(LinearLayout.VERTICAL);
         row.addView(details, new LinearLayout.LayoutParams(0, -2, 1f));
-        TextView title = text("Pair for visual updates", 24, 700, TEXT);
+        TextView title = text("Pair for visual updates", 29, 700, TEXT);
+        title.setPadding(0, dp(6), 0, dp(8));
         title.setAccessibilityHeading(true);
         details.addView(title);
         TextView instructions = text("Scan the QR code with your phone to get your SDK token.", 17, 400, MUTED);
@@ -325,7 +321,8 @@ public final class PortalHomeActivity extends Activity {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackground(shape(CardColors.SURFACE, Color.TRANSPARENT, 30));
         card.setPadding(dp(36), dp(28), dp(36), dp(34));
-        TextView source = text(label, 16, 700, 0xffbad5f0);
+        TextView source = text(label, 29, 650, CardColors.ACCENT);
+        source.setPadding(0, dp(8), 0, dp(12));
         LinearLayout.LayoutParams sourceBounds = new LinearLayout.LayoutParams(-1, -2);
         sourceBounds.bottomMargin = dp(10);
         card.addView(source, sourceBounds);
@@ -364,7 +361,7 @@ public final class PortalHomeActivity extends Activity {
 
     private boolean isCallHome(Intent intent) {
         return intent.hasCategory(Intent.CATEGORY_HOME) && MuseButtons.connected != null
-                && MuseButtons.connected.currentCallLabel() != null;
+                && MuseButtons.connected.hasActiveCall();
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -492,11 +489,8 @@ public final class PortalHomeActivity extends Activity {
         boolean listening = listener != null && listener.isListening();
         boolean enabled = WakeService.enabled(this);
         String status = listening ? "Listening" : enabled ? "Paused" : "Off";
-        String label = MuseButtons.connected == null ? null : MuseButtons.connected.currentCallLabel();
-        callStatus.setVisibility(label == null ? View.GONE : View.VISIBLE);
-        if (label != null && !TextUtils.equals(label, callStatus.getText())) callStatus.setText(label);
-        callStatus.setContentDescription(label == null ? null : label + ". Return to Muse");
-        homeScene.callState(label == null ? null : this::resumeMuseCall);
+        boolean inCall = MuseButtons.connected != null && MuseButtons.connected.hasActiveCall();
+        homeScene.callState(inCall ? this::resumeMuseCall : null);
         homeScene.listening(listening, status);
         homeScene.refresh();
         refreshPairingCard();

@@ -38,6 +38,50 @@ public final class DashboardTest extends Instrumentation {
         return null;
     }
 
+    private View tile(View root, String topic) {
+        return (View)find(root, topic).getParent().getParent();
+    }
+
+    private void checkPreviews(View root, Method refresh, int w, int h) throws Exception {
+        View mail = tile(root, "New emails");
+        int height = mail.getHeight();
+        check(find(mail, "Lunch moved to noon.") != null);
+        check(find(mail, "Show more").performClick());
+        root.measure(w,h);
+        root.layout(0,0,800,1280);
+        check(mail.getHeight() > height);
+        check(find(tile(root, "Weather"), "Show more").getVisibility() == View.VISIBLE);
+        check(find(tile(root, "Reminders"), "Show more").getVisibility() == View.GONE);
+        check(find(mail, "Show less").performClick());
+        root.measure(w,h);
+        root.layout(0,0,800,1280);
+        check(mail.getHeight() == height);
+
+        send("show_reminders", "{topic:'Tasks',items:['One','Two','Three']}",true);
+        send("show_card", "{topic:'Notice',body:'First\\nSecond\\nThird\\nFourth'}",true);
+        refresh.invoke(root);
+        root.measure(w,h);
+        root.layout(0,0,800,1280);
+        View notice = tile(root, "Notice");
+        TextView body = find(notice, "First\nSecond\nThird\nFourth");
+        check(body.getMaxLines() == 3 && find(notice, "Show more").getVisibility() == View.VISIBLE);
+        check(find(notice, "Show more").performClick());
+        root.measure(w,h);
+        root.layout(0,0,800,1280);
+        check(body.getLineCount() == 4 && find(notice, "Show less").getVisibility() == View.VISIBLE);
+        View reminders = tile(root, "Tasks");
+        View third = (View)find(reminders, "Three").getParent().getParent();
+        check(third.getVisibility() == View.GONE);
+        check(find(reminders, "Show more").performClick());
+        check(third.getVisibility() == View.VISIBLE && third.performClick());
+        reminders = tile(root, "Tasks");
+        check(find(reminders, "Show less") != null && find(tile(root, "Notice"), "Show less") != null);
+        check(find(reminders, "Show less").performClick());
+        check(((View)find(reminders, "Three").getParent().getParent()).getVisibility() == View.GONE);
+        send("clear_card","{topic:'Notice'}",true);
+        send("clear_card","{topic:'Tasks'}",true);
+    }
+
     // Use real release views but never draw test messages on the user's Home screen.
     private void checkDashboard(Context ctx) throws Throwable {
         AtomicReference<Throwable> error = new AtomicReference<>();
@@ -104,6 +148,7 @@ public final class DashboardTest extends Instrumentation {
                     check(greeting.getTextSize() >= 29 * ctx.getResources().getDisplayMetrics().scaledDensity);
                     check(greeting.getLayout().getEllipsisCount(0) == 0);
                     check(find(root,"Check in by 5pm.") != null);
+                    checkPreviews(root,refresh,w,h);
                 } finally { close.invoke(root); }
             } catch (Throwable t) { error.set(t); }
         });
@@ -242,7 +287,7 @@ public final class DashboardTest extends Instrumentation {
             check(list().length()==6);
             for(int i=0;i<14;i++) send("show_card", "{topic:'test"+i+"',body:'body'}",true);
             check(list().length()==12 && list().getJSONObject(11).getString("topic").equals("test2"));
-            results.putString("stream","PASS: local greetings, headset, call return and bubble restoration, relative times, portrait spacing, scroll, fade, real bubble tap and summary views, bubble slots, rotation, expiry and clearing, migration, topics, charts, GIF, email summaries, calendar, weather, reminders, checklist persistence, stale taps, dismissal and limit.\n");
+            results.putString("stream","PASS: card previews, independent expansion, local greetings, headset, call return and bubble restoration, relative times, portrait spacing, scroll, fade, real bubble tap and summary views, bubble slots, rotation, expiry and clearing, migration, topics, charts, GIF, email summaries, calendar, weather, reminders, checklist persistence, stale taps, dismissal and limit.\n");
             finish(Activity.RESULT_OK,results);
         } catch (Throwable t) {
             results.putString("stream","FAIL: "+android.util.Log.getStackTraceString(t)+"\n");
