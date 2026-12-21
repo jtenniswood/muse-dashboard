@@ -67,6 +67,9 @@ public final class DashboardTest extends Instrumentation {
                     ViewGroup scene = (ViewGroup)root;
                     android.widget.ScrollView feed = (android.widget.ScrollView)scene.getChildAt(0);
                     View avatar = scene.getChildAt(1);
+                    TextView greeting = (TextView)scene.getChildAt(2);
+                    check(greeting.getY() - feed.getTop() >= 28);
+                    check(avatar.getY() > greeting.getY() + greeting.getHeight());
                     // getHitRect ignores transforms on an unattached test view.
                     android.graphics.RectF bounds = new android.graphics.RectF(0, 0, avatar.getWidth(), avatar.getHeight());
                     avatar.getMatrix().mapRect(bounds);
@@ -93,11 +96,11 @@ public final class DashboardTest extends Instrumentation {
                     check(headset.getVisibility() == View.GONE);
                     TextView message = find(root,"Read this");
                     check(message != null && message.performClick());
-                    TextView greeting = (TextView)scene.getChildAt(2);
                     check(!greeting.isClickable() && (greeting.getText().toString().startsWith("Good ")
                             || greeting.getText().toString().startsWith("Say ")));
                     root.measure(w,h);
                     root.layout(0,0,800,1280);
+                    check(greeting.getY() - feed.getTop() >= 68);
                     check(greeting.getTextSize() >= 29 * ctx.getResources().getDisplayMetrics().scaledDensity);
                     check(greeting.getLayout().getEllipsisCount(0) == 0);
                     check(find(root,"Check in by 5pm.") != null);

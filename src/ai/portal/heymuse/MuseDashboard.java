@@ -38,7 +38,7 @@ final class MuseDashboard extends FrameLayout {
     private final AvatarView avatar;
     private final JollyPortrait fallback;
     private final Button bubble;
-    private final int diameter, stage, inset, collapseDistance;
+    private final int diameter, portraitTop, inset, collapseDistance;
     private final kotlin.jvm.functions.Function0<Unit> avatarChanged = () -> {
         reloadAvatar();
         return Unit.INSTANCE;
@@ -54,9 +54,10 @@ final class MuseDashboard extends FrameLayout {
         boolean shortScreen = getResources().getConfiguration().screenHeightDp < 900;
         diameter = dp(shortScreen ? 216 : 300);
         inset = dp(148);
-        stage = diameter + dp(shortScreen ? 156 : 204);
-        // Add space below the portrait independently of the greeting and avatar positions.
-        int cardsTop = stage + dp(shortScreen ? 32 : 52);
+        // Reserve room for the tallest speech bubble below the tabs. Keep the
+        // scrolled portrait anchored to the header independently of this gap.
+        portraitTop = dp(shortScreen ? 164 : 188);
+        int cardsTop = portraitTop + diameter + dp(shortScreen ? 56 : 100);
         // Finish shrinking before the first card scrolls behind the portrait.
         collapseDistance = cardsTop - dp(174);
         feed = new DashboardFeed(context, font, cards, cardsTop, pairingCard);
@@ -183,7 +184,7 @@ final class MuseDashboard extends FrameLayout {
         float t = Math.min(1, Math.max(0, feed.getScrollY() / (float) collapseDistance));
         float x = getWidth() * .5f;
         float dock = inset + dp(82);
-        float center = inset + stage * .5f + dp(54);
+        float center = inset + portraitTop + diameter * .5f;
         place(portrait, x, center + (dock - center) * t,
                 1 - t + t * dp(148) / diameter);
         float bubbleY = center - diameter * .5f - dp(message == null ? 66 : 86);
