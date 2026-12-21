@@ -79,10 +79,23 @@ public final class DashboardTest extends Instrumentation {
                         throw new AssertionError("Portrait "+bounds+" at "+feed.getScrollY());
                     check(feed.isVerticalFadingEdgeEnabled() && feed.getVerticalFadingEdgeLength() >= 200);
                     feed.scrollTo(0,0);
+                    Method callState = dashboard.getDeclaredMethod("callState", Runnable.class);
+                    callState.setAccessible(true);
+                    int[] returns = {0};
+                    callState.invoke(root, (Runnable)() -> returns[0]++);
+                    refresh.invoke(root);
+                    ViewGroup portrait = (ViewGroup)avatar;
+                    View headset = portrait.getChildAt(portrait.getChildCount() - 1);
+                    check(headset.getVisibility() == View.VISIBLE);
+                    check(find(root,"Switch back to Muse").performClick());
+                    check(avatar.performClick() && returns[0] == 2);
+                    callState.invoke(root, (Object)null);
+                    check(headset.getVisibility() == View.GONE);
                     TextView message = find(root,"Read this");
                     check(message != null && message.performClick());
-                    TextView greeting = find(root,"Say 'Hey Muse' to get started");
-                    check(greeting != null && !greeting.isClickable());
+                    TextView greeting = (TextView)scene.getChildAt(2);
+                    check(!greeting.isClickable() && (greeting.getText().toString().startsWith("Good ")
+                            || greeting.getText().toString().startsWith("Say ")));
                     root.measure(w,h);
                     root.layout(0,0,800,1280);
                     check(greeting.getTextSize() >= 29 * ctx.getResources().getDisplayMetrics().scaledDensity);
@@ -92,6 +105,12 @@ public final class DashboardTest extends Instrumentation {
             } catch (Throwable t) { error.set(t); }
         });
         if (error.get() != null) throw error.get();
+    }
+
+    private String bubbleText(long now, boolean dismissible) throws Exception {
+        Object entry = cards.getClass().getMethod("bubbleAt",long.class).invoke(cards,now);
+        check(dismissible == (boolean)entry.getClass().getMethod("getDismissible").invoke(entry));
+        return (String)entry.getClass().getMethod("getText").invoke(entry);
     }
 
     private void checkReminderTime() throws Exception {
@@ -132,42 +151,48 @@ public final class DashboardTest extends Instrumentation {
             current = type.getMethod("current");
             run = type.getMethod("run", String.class, JSONObject.class);
             check(list().length() == 1);
-            Method bubble = type.getMethod("bubble");
+            Method greetingAt = type.getMethod("greetingAt",long.class);
+            for (int h = 0; h < 24; h++) {
+                long stamp = ZonedDateTime.now().withHour(h).toInstant().toEpochMilli();
+                String expected = h < 5 || h >= 18 ? "Good Evening" : h < 12 ? "Good Morning" : "Good Afternoon";
+                check(expected.equals(greetingAt.invoke(cards, stamp)));
+            }
             send("show_bubble", "{text:'Your train is on time'}",true);
-            check("Your train is on time".equals(bubble.invoke(cards)));
+            check("Your train is on time".equals(bubbleText(System.currentTimeMillis(),true)));
             send("show_bubble", "{text:' ',seconds:60}",false);
             send("show_bubble", "{text:'Hello',seconds:3}",false);
             send("clear_bubble","{}",true);
-            check(bubble.invoke(cards) == null);
+            bubbleText(System.currentTimeMillis(),false);
             send("show_bubble", "{text:'Hello',seconds:5}",true);
             ctx.getSharedPreferences("muse_display", 0).edit().putLong("bubble_until",1L).commit();
-            check(bubble.invoke(cards) == null && list().length()==1);
-            Method at = type.getMethod("bubbleAt",long.class,boolean.class);
+            bubbleText(System.currentTimeMillis(),false);
+            check(list().length()==1);
             send("show_bubble","{slot:3,text:'Third'}",true);
             send("show_bubble","{slot:1,text:'First'}",true);
             send("show_bubble","{slot:5,text:'Overflow'}",false);
             send("clear_bubble","{slot:1.5}",false);
             long base = System.currentTimeMillis()+1500;
-            check("First".equals(at.invoke(cards, base, true)));
-            check("Third".equals(at.invoke(cards, base+8000, true)));
-            check(at.invoke(cards, base+16000, true) == null);
-            check("First".equals(at.invoke(cards, base+24000, true)));
-            check("First".equals(at.invoke(cards, base+16000, false)));
+            check("First".equals(bubbleText(base, true)));
+            check("Third".equals(bubbleText(base+8000, true)));
+            check(bubbleText(base+16000, false).startsWith("Say "));
+            check(bubbleText(base+24000, false).startsWith("Good "));
+            check("First".equals(bubbleText(base+32000, true)));
             Method dismissBubble = type.getMethod("dismissBubble",String.class);
             send("show_bubble","{slot:1,text:'Replacement'}",true);
             check(!(boolean)dismissBubble.invoke(cards,"First"));
-            check("Replacement".equals(bubble.invoke(cards)));
+            check("Replacement".equals(bubbleText(System.currentTimeMillis(),true)));
             check((boolean)dismissBubble.invoke(cards,"Replacement"));
-            check("Third".equals(bubble.invoke(cards)));
+            check("Third".equals(bubbleText(System.currentTimeMillis(),true)));
             send("show_bubble","{slot:1,text:'Clear me'}",true);
             send("clear_bubble","{slot:1}",true);
-            check("Third".equals(bubble.invoke(cards)));
+            check("Third".equals(bubbleText(System.currentTimeMillis(),true)));
             send("show_bubble","{text:'Short',seconds:5}",true);
-            check("Third".equals(at.invoke(cards, base+5000, true)));
+            check("Third".equals(bubbleText(base+5000, true)));
             send("clear_bubble","{}",true);
             for(int i=1;i<=5;i++) send("show_bubble","{text:'News"+i+"'}",true);
-            for(int i=0;i<4;i++) check(("News"+(5-i)).equals(at.invoke(cards, base+i*8000, true)));
-            check(at.invoke(cards,base+32000,true)==null);
+            for(int i=0;i<4;i++) check(("News"+(5-i)).equals(bubbleText(base+i*8000, true)));
+            check(bubbleText(base+32000,false).startsWith("Say "));
+            check(bubbleText(base+40000,false).startsWith("Good "));
             send("clear_bubble","{}",true);
             send("show_graphic", "{topic:'Weather',graphic:'rain'}",true);
             send("show_card", "{topic:'reminder',body:'two'}",true);
@@ -214,7 +239,7 @@ public final class DashboardTest extends Instrumentation {
             check(list().length()==6);
             for(int i=0;i<14;i++) send("show_card", "{topic:'test"+i+"',body:'body'}",true);
             check(list().length()==12 && list().getJSONObject(11).getString("topic").equals("test2"));
-            results.putString("stream","PASS: relative times, portrait spacing, scroll, fade, real bubble tap and summary views, bubble slots, rotation, expiry and clearing, migration, topics, charts, GIF, email summaries, calendar, weather, reminders, checklist persistence, stale taps, dismissal and limit.\n");
+            results.putString("stream","PASS: local greetings, headset, call return and bubble restoration, relative times, portrait spacing, scroll, fade, real bubble tap and summary views, bubble slots, rotation, expiry and clearing, migration, topics, charts, GIF, email summaries, calendar, weather, reminders, checklist persistence, stale taps, dismissal and limit.\n");
             finish(Activity.RESULT_OK,results);
         } catch (Throwable t) {
             results.putString("stream","FAIL: "+android.util.Log.getStackTraceString(t)+"\n");

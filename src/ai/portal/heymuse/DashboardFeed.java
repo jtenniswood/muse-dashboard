@@ -127,12 +127,11 @@ final class DashboardFeed extends ScrollView {
         Tile(JSONObject card) {
             super(DashboardFeed.this.getContext());
             setOrientation(VERTICAL);
-            GradientDrawable surface = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                    new int[]{CardColors.TOP, CardColors.BOTTOM});
+            GradientDrawable surface = new GradientDrawable();
+            surface.setColor(CardColors.SURFACE);
             surface.setCornerRadius(dp(30));
-            surface.setStroke(dp(1), CardColors.BORDER);
             setBackground(surface);
-            setPadding(dp(26), dp(18), dp(22), dp(26));
+            setPadding(dp(36), dp(28), dp(36), dp(34));
             String title = card.optString("title");
             String topic = card.optString("topic");
             String id = topic.isEmpty() ? (title.isEmpty() ? "Muse" : title) : topic;

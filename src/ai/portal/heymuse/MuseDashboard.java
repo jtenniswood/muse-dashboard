@@ -26,7 +26,9 @@ import kotlin.Unit;
 /** Home scrolls independently of the Apps grid. The portrait floats below the tabs. */
 final class MuseDashboard extends FrameLayout {
     private static final int BUBBLE_SP = 30;
-    private static final String GREETING = "Say 'Hey Muse' to get started";
+    private static final String RETURN_TO_CALL = "Switch back to Muse";
+    private final JollyPortrait headset;
+    private Runnable resumeCall;
     private String message;
     private String listeningDescription = "";
     private final HomeCards cards;
@@ -71,16 +73,19 @@ final class MuseDashboard extends FrameLayout {
         portrait.setClipToOutline(true);
         portrait.setContentDescription("Jolly, start a Muse voice call");
         portrait.setFocusable(true);
-        portrait.setOnClickListener(v -> call.run());
+        portrait.setOnClickListener(v -> { if (resumeCall != null) resumeCall.run(); else call.run(); });
         portrait.setForeground(new RippleDrawable(ColorStateList.valueOf(0x42ffffff), null, null));
         fallback = new JollyPortrait(context);
         fallback.setScaleType(ImageView.ScaleType.CENTER_CROP);
         portrait.addView(fallback, new LayoutParams(-1, -1));
         avatar = new AvatarView(context);
         portrait.addView(avatar, new LayoutParams(-1, -1));
+        headset = new JollyPortrait(context, true);
+        headset.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        headset.setVisibility(GONE);
+        portrait.addView(headset, new LayoutParams(-1, -1));
         addView(portrait, new LayoutParams(diameter, diameter));
         bubble = new Button(context);
-        bubble.setText(GREETING);
         bubble.setAllCaps(false);
         bubble.setSingleLine();
         bubble.setTypeface(Typeface.create(font, 700, false));
@@ -107,7 +112,9 @@ final class MuseDashboard extends FrameLayout {
         shape.getPaint().setColor(0xffe3f0ff);
         bubble.setBackground(new RippleDrawable(ColorStateList.valueOf(0x4481baff), shape, null));
         bubble.setOnClickListener(v -> {
-            if (message != null) {
+            if (resumeCall != null) {
+                resumeCall.run();
+            } else if (message != null) {
                 cards.dismissBubble(message);
                 refreshMessage();
             }
@@ -115,31 +122,47 @@ final class MuseDashboard extends FrameLayout {
         bubble.setClickable(false);
         bubble.setFocusable(false);
         addView(bubble, new LayoutParams(-2, dp(104)));
+        refreshMessage(true);
         feed.setOnScrollChangeListener((v, x, y, oldX, oldY) -> position());
     }
 
+    void callState(Runnable resume) {
+        if ((resume == null) == (resumeCall == null)) return;
+        resumeCall = resume;
+        boolean activeCall = resume != null;
+        headset.setVisibility(activeCall ? VISIBLE : GONE);
+        setActive(active);
+        portrait.setContentDescription(activeCall ? RETURN_TO_CALL : "Jolly, start a Muse voice call");
+        bubble.setPressed(false);
+        refreshMessage(true);
+    }
+
     void listening(boolean on, String description) {
-        if (description.equals(listeningDescription)) return;
+        int textColor = on || resumeCall != null ? 0xff122337 : 0xff53667b;
+        if (description.equals(listeningDescription) && bubble.getCurrentTextColor() == textColor) return;
         listeningDescription = description;
-        bubble.setTextColor(on ? 0xff122337 : 0xff53667b);
+        bubble.setTextColor(textColor);
         describeBubble();
     }
 
     private void describeBubble() {
-        bubble.setContentDescription(message == null ? GREETING + ". " + listeningDescription
+        bubble.setContentDescription(resumeCall != null ? RETURN_TO_CALL : message == null ? bubble.getText() + ". " + listeningDescription
                 : message + ". Dismiss this message");
     }
 
-    private void refreshMessage() {
+    private void refreshMessage() { refreshMessage(false); }
+
+    private void refreshMessage(boolean force) {
         // Keep the text stable while a finger is resting on it, even across a rotation.
         if (bubble.isPressed()) return;
-        String next = cards.bubble();
-        if (android.text.TextUtils.equals(next, message)) return;
-        message = next;
-        boolean plain = next == null;
-        bubble.setText(plain ? GREETING : next);
-        bubble.setClickable(!plain);
-        bubble.setFocusable(!plain);
+        HomeCards.Bubble slot = resumeCall == null ? cards.bubbleAt(System.currentTimeMillis()) : null;
+        String next = slot == null ? RETURN_TO_CALL : slot.getText();
+        boolean plain = slot == null || !slot.getDismissible();
+        if (!force && plain == (message == null) && next.contentEquals(bubble.getText())) return;
+        message = plain ? null : next;
+        bubble.setText(next);
+        bubble.setClickable(!plain || resumeCall != null);
+        bubble.setFocusable(!plain || resumeCall != null);
         describeBubble();
         bubble.setSingleLine(plain);
         bubble.setMaxLines(plain ? 1 : 3);
@@ -218,8 +241,10 @@ final class MuseDashboard extends FrameLayout {
 
     void setActive(boolean show) {
         active = show;
-        avatar.setActive(show && ValueAnimator.areAnimatorsEnabled());
-        fallback.animateIdle(show && avatar.getVisibility() != VISIBLE);
+        boolean normal = show && resumeCall == null;
+        avatar.setActive(normal && ValueAnimator.areAnimatorsEnabled());
+        fallback.animateIdle(normal && avatar.getVisibility() != VISIBLE);
+        headset.animateIdle(show && resumeCall != null);
         feed.setActive(show);
     }
 

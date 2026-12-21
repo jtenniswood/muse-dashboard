@@ -3,8 +3,7 @@ package ai.portal.heymuse;
 /** Shared by Home cards, call status and native charts. */
 final class CardColors {
     private CardColors() {}
-    static final int TOP = 0xff173962;
-    static final int BOTTOM = 0xff102542;
+    static final int SURFACE = 0xff143258;
     static final int BORDER = 0xff325984;
     static final int BADGE = 0xff205794;
     static final int ACCENT = 0xff96ccff;

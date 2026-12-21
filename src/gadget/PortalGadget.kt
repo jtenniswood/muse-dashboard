@@ -185,7 +185,7 @@ class PortalGadget : Service() {
             { JSONObject().put("software_version", version).put("screen", "Home tab") },
             "Portal Home is a visual dashboard. Target the speech bubble above the avatar using " +
                 "display.show_bubble with text (up to 80 characters) and optional seconds (default 60). " +
-                "Four messages rotate with the greeting. Specify slot 1–4 to update or clear one. Use display.clear_bubble without a slot to clear all messages. " +
+                "Four messages rotate with the wake phrase and a device-clock greeting. Specify slot 1–4 to update or clear one. Use display.clear_bubble without a slot to clear all messages. " +
                 "Prefer dedicated cards over text. Use display.show_emails for new emails. Write a short summary in your own words for each, including any action or deadline. Never forward raw snippets. " +
                 "Use display.show_calendar for dated events, " +
                 "display.show_todos for tasks and shopping, display.show_reminders for reminders, and display.show_weather for forecasts. " +

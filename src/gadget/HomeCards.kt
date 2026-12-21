@@ -59,16 +59,29 @@ class HomeCards(context: Context) : CommandSet {
         return prefs.getString(key(slot, "bubble"), null)?.takeIf { it.isNotBlank() }
     }
 
-    fun bubble(): String? = bubbleAt(System.currentTimeMillis(), true)
+    class Bubble(val text: String, val dismissible: Boolean)
 
-    // null represents the permanent greeting. During a call, show just the actual messages.
-    fun bubbleAt(now: Long, greeting: Boolean): String? = synchronized(lock) {
+    fun greetingAt(now: Long): String {
+        val local = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault())
+        return when (local.hour) {
+            in 5..11 -> "Good Morning"
+            in 12..17 -> "Good Afternoon"
+            else -> "Good Evening"
+        }
+    }
+
+    // New messages go first. Both built-ins always get a turn, even with all four slots full.
+    fun bubbleAt(now: Long): Bubble = synchronized(lock) {
         val filled = slots.filter { live(it, now) != null }.sortedByDescending(::updated)
-        if (filled.isEmpty()) return null
-        val messages = filled.map { live(it, now) }.distinct()
-        val age = (now - updated(filled.first())).coerceAtLeast(0)
-        val count = messages.size + if (greeting) 1 else 0
-        messages.getOrNull(((age / 8000) % count).toInt())
+        val messages = filled.mapNotNull { live(it, now) }.distinct()
+        val anchor = filled.firstOrNull()?.let(::updated) ?: 0L
+        val age = (now - anchor).coerceAtLeast(0)
+        val index = ((age / 8000) % (messages.size + 2)).toInt()
+        when (index) {
+            messages.size -> Bubble("Say 'Hey Muse' to get started", false)
+            messages.size + 1 -> Bubble(greetingAt(now), false)
+            else -> Bubble(messages[index], true)
+        }
     }
 
     private fun slot(params: JSONObject): Int? {
