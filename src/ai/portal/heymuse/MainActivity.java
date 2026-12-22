@@ -135,6 +135,8 @@ public final class MainActivity extends Activity {
         pages.put(Page.PAIRING, createPairingPage());
         pages.put(Page.CALL, createCallPage());
         Page initialPage = getIntent().getBooleanExtra(OPEN_PAIRING, false) ? Page.PAIRING : Page.OVERVIEW;
+        // USB setup can navigate here. Listening still requires an explicit tap.
+        if (getIntent().getBooleanExtra("open_wake", false)) initialPage = Page.WAKE;
         openPage(savedState == null ? initialPage : Page.valueOf(savedState.getString("page", initialPage.name())));
     }
 
