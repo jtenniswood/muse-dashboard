@@ -38,6 +38,16 @@ input{width:22px;height:22px;accent-color:#175aca;flex:none}
 .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
 details{margin-top:20px;font-size:15px;color:#435d7b}summary{cursor:pointer;font-weight:600;color:#1d508a}details p{margin:10px 0}
 a{color:#134f9f}
+#museBox{border:1px solid #b5ceeb;border-radius:16px;padding:16px;margin:12px 0}
+#museBox small{display:block;margin-top:4px}
+#museBox button{font-size:15px;padding:8px 14px}
+#museBox.drag{background:#eef6ff;outline:3px dashed #185ac0}
+#museBox.ready{background:#eef9f5;border-color:#b9e1d5}
+#museBox.ready strong,#museBox.ready small{color:#115845}
+#fileStatus.error{color:#9d341b}
+#openMuse{margin-bottom:20px}
+#pick{margin:12px 8px 0 0}#dropHint{color:#516883;font-size:14px}
+button:disabled{cursor:default;opacity:.55}
 progress{width:100%;height:14px;accent-color:#2564c9}
 #notice{padding:14px 18px;color:#764116;background:#fff4da;border-radius:14px;white-space:pre-line}
 footer{padding:24px 0;align-items:baseline}footer details{margin:0;text-align:right}pre{white-space:pre-wrap;text-align:left;font-size:12px}
@@ -71,7 +81,7 @@ footer{padding:24px 0;align-items:baseline}footer details{margin:0;text-align:ri
 <nav aria-label="Setup steps"><span class="on">Connect</span><span>Install</span><span>Finish</span></nav>
 <p id="notice" role="alert" hidden></p>
 <section id="start"><h1>Connect your Portal</h1>
-<p>Set up a new Home screen on your Meta or Facebook Portal. The dashboard is included in this file.</p>
+<p>Install Muse, set up a new Home screen, or do both. Dashboard is included. You can add the Muse app from a separate download.</p>
 <ol><li>Turn on <strong>ADB enabled</strong> in Portal settings. Keep the screen awake.</li>
 <li>Connect the Portal to this computer with a <strong>USB data cable</strong>.</li>
 <li>Choose your Portal below, then approve <strong>Allow USB debugging</strong> on its screen for this session.</li></ol>
@@ -81,19 +91,31 @@ footer{padding:24px 0;align-items:baseline}footer details{margin:0;text-align:ri
 <section id="wait" aria-live="polite" hidden><h1 id="status"></h1><p id="instruction"></p>
 <progress aria-label="Setup progress" max="100"></progress><div class="actions"><button id="cancel" class="alt">Cancel</button></div></section>
 <section id="options" hidden><h1 id="device"></h1><p id="detected"></p>
+<div id="museBox" hidden>
+<strong id="museTitle">Add Muse for voice calls</strong>
+<div id="getMuse"><small><a id="download" target="_blank" rel="noopener noreferrer">Get Muse from APKPure ↗</a> (third-party site). Click <strong>Download APK</strong> for this version. Save the 63.1 MB file on this computer, then come back here.</small>
+<input id="file" type="file" accept=".apk" hidden>
+<button id="pick" class="alt">Choose Muse APK</button><span id="dropHint">or drop it here</span></div>
+<small id="fileStatus" role="status"></small>
+<button id="clearFile" class="link" hidden>Remove file</button>
+<button id="onlyMuse" class="link" hidden>Install Muse only</button>
+</div>
 <label><input id="home" type="checkbox"><span><strong>Make Dashboard my Home screen</strong><small id="homeHint"></small></span></label>
-<label><input id="voice" type="checkbox"><span><strong>Set up Hey Muse calls</strong><small id="voiceHint"></small></span></label>
+<label id="voiceOption"><input id="voice" type="checkbox"><span><strong>Set up Hey Muse calls</strong><small>Enable the Hey Muse accessibility service. It can read the Muse window and press its call button. You choose when to start listening on the Portal.</small></span></label>
 <div class="actions"><button id="install">Install dashboard</button><button class="alt disconnect">Disconnect</button></div>
 <button id="restore" class="link">Restore original Portal Home</button>
-<small>Installing keeps existing dashboard data. It does not include the official Muse app.</small>
+<small id="scope">Installing keeps existing dashboard data.</small>
 </section>
 <section id="done" hidden><h1 id="result">Dashboard installed</h1><p id="summary"></p>
-<p id="wake"></p><h2>Bring your cards to Home</h2>
+<p id="wake"></p>
+<button id="openMuse" class="alt" hidden>Open Muse on Portal</button>
+<div id="pair"><h2>Bring your cards to Home</h2>
 <p>Open <strong>Launcher settings → Muse display → Bluetooth pairing</strong> on your Portal. You can skip this if already paired.</p>
 <details><summary>Pair using your phone</summary>
 <p>Get a <a href="https://gadgets.muse.ai/settings/sdk-tokens" target="_blank" rel="noopener noreferrer">Muse Gadget SDK token</a>. Create a QR code locally below. On the Portal, tap <strong>Scan setup QR</strong>.</p>
 <button id="qr" class="alt">Open offline QR helper</button>
 <p>On your phone in Muse, enable community devices in Settings → Devices → Developer mode. Add the MuseGadget shown on your Portal and confirm any matching codes.</p></details>
+</div>
 <div class="actions"><button class="disconnect">Finish &amp; disconnect</button><button id="undo" class="link">Undo Home change</button></div>
 </section>
 <section id="restored" hidden><h1>Home restored</h1><p>The selected launcher is your default again. Muse Dashboard and your settings are still on your Portal.</p><button class="disconnect">Finish &amp; disconnect</button></section>

@@ -1,10 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {fake,stock,home,call,defaults} from "./fake.mjs";
-import {inspect,install,restore} from "../portal.mjs";
+import {inspect,install,restore,readMuse,openMuse} from "../portal.mjs";
 import {adapt} from "../transport.mjs";
 const go=(link,options={})=>install(link,new Uint8Array(100),{previous:stock,...options},()=>{});
 const writes=state=>state.commands.filter(c=>/pm install|set-home-activity| put secure |am start/.test(c));
+test("wrong Muse APK or an existing install stops setup before either transfer",async()=>{
+    await assert.rejects(readMuse(new Blob(["unexpected"])),/single Muse/);
+    await assert.rejects(readMuse({size:66170191,arrayBuffer:async()=>new ArrayBuffer(100)}),/doesn’t match/);
+    for(const muse of [true,false]){
+        const link=fake({muse});
+        await assert.rejects(go(link,{muse:new Uint8Array(100)}),muse ? /already installed/ : /verification failed/);
+        assert.equal(link.state.transferred,undefined);
+        assert.deepEqual(writes(link.state),[]);
+    }
+});
+test("opening Muse for sign-in stops if a call begins",async()=>{
+    const link=fake({mode:"IN_COMMUNICATION"});
+    await assert.rejects(openMuse(link.shell),/call/);
+    assert.deepEqual(writes(link.state),[]);
+});
 test("only touchscreen Portal owner sessions with stock Home and ARM64 Android 10+ qualify",async()=>{
     for(const bad of [{sdk:28},{arch:"armeabi-v7a"},{owner:"10"},{model:"Portal TV"},{model:"Pixel"},{maker:"Other"},{stock:""}]){
         const link=fake(bad);

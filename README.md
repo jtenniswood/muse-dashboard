@@ -8,13 +8,14 @@ The launcher works alongside the official Muse app. It listens for “Hey Muse�
 
 ### USB installer preview
 
-If you have the **Muse Dashboard USB** HTML file, you can install the launcher without Android Studio, a terminal or a separate APK. Use a trusted copy. The file includes the signed dashboard, USB setup and an offline pairing QR helper. The official Muse app is separate.
+Use **Muse Dashboard USB** to install Muse, Dashboard or both without a Portal app store or terminal. The installer includes the signed dashboard and an offline pairing QR helper. You supply the official Muse app separately for voice calls.
 
 1. Open the downloaded HTML file directly in desktop Chrome or Edge. Use a powered, awake Portal with **ADB enabled** and a USB data cable.
 2. Click **Choose Portal**, select your Portal and approve USB debugging on its screen. Leave **Always allow** off. The installer checks compatibility before offering changes.
-3. Review the Home option and optional **Hey Muse calls** setting. Click **Install dashboard**. Wait for confirmation before unplugging.
-4. If you chose calls, sign in to the official Muse app on the Portal. Tap **Start listening** on the Portal and approve microphone access. For cards and the avatar, [pair with Muse](#send-information-to-portal-home).
-5. Click **Finish & disconnect**. Turn USB debugging off when done.
+3. If Muse is missing and you want it, follow the installer’s [Muse 21.0.0.12.138 download link](https://apkpure.net/muse-from-meta/com.facebook.aura/download/21.0.0.12.138). APKPure is a third-party site. Save the single 63.1 MB APK on your computer. Return to setup and drop it on **Add Muse for voice calls** or click **Choose Muse APK**. Wait for **verified**.
+4. Choose **Install Muse only** to leave your Home screen and Dashboard untouched. Or review the Home and optional **Hey Muse calls** settings and choose **Install both apps**. If you skipped the file or already have Muse, choose **Install dashboard** or **Update dashboard**.
+5. After a fresh Muse install, choose **Open Muse on Portal** and sign in on the device. If you chose calls, tap **Start listening** under Launcher settings → Hey Muse and approve microphone access. For cards and the avatar, [pair with Muse](#send-information-to-portal-home).
+6. Click **Finish & disconnect**. Turn USB debugging off when done.
 
 The installer targets Meta or Facebook touchscreen Portals with 64-bit ARM, Android 10 or newer, the owner profile and the stock Portal launcher. Hardware checks have been run on Portal Mini. Other models remain unverified. Portal TV and devices running Android 9 are unsupported.
 

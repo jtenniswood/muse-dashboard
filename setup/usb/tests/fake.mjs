@@ -1,4 +1,4 @@
-import {APP} from "../portal.mjs";
+import {APP,sha256} from "../portal.mjs";
 export const stock = "com.facebook.alohaapps.launcher/com.facebook.aloha.app.home.touch.HomeActivity";
 export const home = APP + "/.PortalHomeActivity";
 export const call = APP + "/.MuseButtons";
@@ -7,6 +7,7 @@ export function fake(overrides={}) {
     const state={model:"PortalMini",sdk:29,arch:"arm64-v8a,armeabi-v7a",maker:"Facebook",owner:"0",
         stock,home:stock,muse:true,installed:false,services:defaults,enabled:"1",
         mode:"NORMAL",commands:[],...overrides};
+    let staged;
     async function shell(cmd) {
         state.commands.push(cmd);
         if (cmd.startsWith("getprop ")) return ({
@@ -21,12 +22,18 @@ export function fake(overrides={}) {
             return (pkg===APP?state.installed:state.muse)?"package:"+pkg:"";
         }
         if (cmd.startsWith("dumpsys media.audio_policy")) return "Phone state: AUDIO_MODE_"+state.mode;
+        if (cmd.startsWith("sha256sum ")) return (state.corrupt ? "bad" : await sha256(staged))+"  "+cmd.slice(10);
+        if (cmd.startsWith("pm install -R --user 0 --pkg com.facebook.aura ")) {
+            if (state.muse || state.race) return "Failure [INSTALL_FAILED_ALREADY_EXISTS]";
+            state.muse=true;
+            return "Success";
+        }
         if (cmd.startsWith("pm install -r --user 0 ")) {
             if (state.failure) return state.failure;
             state.installed=true;
             return "Success";
         }
-        if (cmd.startsWith("rm -f /data/local/tmp/muse-dashboard-")) return "";
+        if (cmd.startsWith("rm -f /data/local/tmp/muse-dashboard-")) { staged=undefined; return ""; }
         if (cmd.startsWith("am start -W")) return state.launch || "Status: ok\nActivity: "+home;
         if (cmd.startsWith("cmd package set-home-activity --user 0 ")) {
             if (!state.blockHome) state.home=cmd.split("'")[1];
@@ -42,6 +49,7 @@ export function fake(overrides={}) {
     }
     async function push(path, bytes, report) {
         if (state.unplug) throw Error("Cable disconnected");
+        staged=bytes;
         state.transferred=bytes.length;
         report(100);
     }

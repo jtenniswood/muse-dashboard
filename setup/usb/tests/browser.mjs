@@ -43,6 +43,7 @@ try {
     await p.goto(pathToFileURL(resolve("build/test.html")).href);
     await p.click("#connect");
     await p.waitForSelector("#options");
+    assert(await p.isHidden("#museBox"));
     assert.equal(await p.isChecked("#voice"),false);
     await p.check("#voice");
     await p.screenshot({path:"build/options.png",fullPage:true});
@@ -61,6 +62,63 @@ try {
     await p.waitForSelector("#restored");
     await p.click("#restored .disconnect");
     await p.waitForSelector("#closed");
+    async function fresh(overrides={}) {
+        await p.reload();
+        await p.evaluate(options=>{window.problem={muse:false,...options};},overrides);
+        await p.click("#connect");
+        await p.waitForSelector("#pick");
+    }
+    await fresh();
+    assert(await p.isHidden("#voiceOption"));
+    await p.screenshot({path:"build/add-muse.png",fullPage:true});
+    await p.setInputFiles("#file",{name:"Muse.apk",mimeType:"application/octet-stream",buffer:Buffer.from("wrong")});
+    await p.waitForSelector("#fileStatus.error");
+    assert(await p.isDisabled("#install"));
+    await p.click("#clearFile");
+    assert(await p.isEnabled("#install"));
+    if (process.argv[3]) {
+        const choose=async()=>{
+            await p.setInputFiles("#file",resolve(process.argv[3]));
+            await p.waitForSelector("#onlyMuse");
+        };
+        await choose();
+        await p.check("#voice");
+        await p.screenshot({path:"build/verified.png",fullPage:true});
+        await p.click("#onlyMuse");
+        await p.waitForSelector("#openMuse");
+        assert(await p.isHidden("#pair"));
+        assert(await p.evaluate(()=>window.sim.muse && !window.sim.installed &&
+            !window.sim.commands.some(cmd=>/put secure|set-home|am start|pm install -r/.test(cmd))));
+        await p.click("#openMuse");
+        await p.waitForSelector("#openMuse",{state:"hidden"});
+        assert(await p.evaluate(()=>window.sim.commands.at(-1).endsWith("-p com.facebook.aura")));
+        await fresh();
+        await p.evaluate(()=>{
+            window.drag=new DataTransfer();
+            const input=document.getElementById("file");
+            input.addEventListener("change",()=>window.drag.items.add(input.files[0]),{capture:true,once:true});
+        });
+        await choose();
+        await p.click("#clearFile");
+        await p.evaluate(()=>document.getElementById("museBox").dispatchEvent(new DragEvent("drop",{dataTransfer:window.drag})));
+        await p.waitForSelector("#onlyMuse");
+        await p.check("#voice");
+        await p.click("#install");
+        await p.waitForSelector("#done");
+        assert(await p.evaluate(()=>window.sim.muse && window.sim.installed &&
+            window.sim.home.includes("PortalHomeActivity") && window.sim.services.includes("MuseButtons")));
+        for (const [problem,reason] of [[{corrupt:true},/transfer correctly/],[{race:true},/already/],
+            [{failure:"Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]"},/Muse was installed/]]) {
+            await fresh(problem);
+            await choose();
+            await p.click("#install");
+            await p.waitForSelector("#notice");
+            assert.match(await p.innerText("#notice"),reason);
+            assert(await p.evaluate(()=>window.sim.commands.some(c=>c.startsWith("rm -f ")) &&
+                !window.sim.commands.some(c=>/put secure|set-home|uninstall/.test(c))));
+        }
+        console.log("PASS real Muse APK with simulated USB, Muse only, sign-in, both apps, corrupt USB transfer, concurrent install and partial success");
+    }
     await p.reload();
     await p.evaluate(()=>{window.problem={installed:true,failure:"Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]" };});
     await p.click("#connect");
