@@ -53,7 +53,12 @@ cp "$stage/resources.apk" "$stage/unsigned.apk"
 (cd "$stage/package" && zip -q -r "$stage/unsigned.apk" .)
 "$tools/zipalign" -f 4 "$stage/unsigned.apk" "$stage/aligned.apk"
 
-signing_key="${HEY_MUSE_KEYSTORE:?Set HEY_MUSE_KEYSTORE to a local test signing keystore}"
-"$tools/apksigner" sign --v4-signing-enabled false --ks "$signing_key" --ks-key-alias androiddebugkey \
-    --ks-pass pass:android --key-pass pass:android --out "$output" "$stage/aligned.apk"
+signing_key="${HEY_MUSE_KEYSTORE:?Set HEY_MUSE_KEYSTORE to a local signing keystore}"
+alias_name="${HEY_MUSE_KEY_ALIAS:-androiddebugkey}"
+password=pass:android
+if [[ "$alias_name" != androiddebugkey ]]; then
+    password="file:${HEY_MUSE_PASSWORD_FILE:?Set the private signing password file}"
+fi
+"$tools/apksigner" sign --v4-signing-enabled false --ks "$signing_key" --ks-key-alias "$alias_name" \
+    --ks-pass "$password" --out "$output" "$stage/aligned.apk"
 "$tools/apksigner" verify "$output"

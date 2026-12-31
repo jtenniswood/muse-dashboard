@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Muse Dashboard · USB setup</title>
+<style>
+* { box-sizing:border-box } [hidden]{display:none!important}
+body{margin:0;background:#eef4fb;color:#132f50;font:16px/1.52 system-ui,sans-serif}
+header,main,footer{width:min(1050px,92%);margin:auto}
+header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:16px}
+header{padding:28px 0 36px;font-size:20px;font-weight:720;letter-spacing:-.6px}
+header span{display:flex;align-items:center;gap:10px}
+small,footer{font-size:14px;color:#516883;font-weight:470;letter-spacing:0}
+main{display:grid;grid-template-columns:40% 60%;border-radius:32px;background:white;box-shadow:0 16px 44px #1b446612;overflow:hidden}
+aside{background:linear-gradient(150deg,#d8eeff,#a7ccf4);display:flex;align-items:center;justify-content:center;padding:45px 12px;position:relative}
+aside svg{width:100%;max-width:380px}
+article{padding:44px clamp(24px,4vw,56px);align-self:center;min-height:540px}
+nav{gap:8px;margin:0 0 34px}
+nav span{flex:1;color:#65758a;font-size:14px;font-weight:590}
+nav span:before{display:block;content:"";height:5px;border-radius:5px;background:#e3ebf5;margin-bottom:10px}
+nav .on{color:#1554a9} nav .on:before{background:#2767cc}
+h1{font-size:clamp(29px,3.5vw,38px);line-height:1.13;letter-spacing:-1.3px;margin:0 0 16px}
+h2{font-size:19px;margin:0 0 8px}
+p,li{color:#405978}p{margin:0 0 18px}
+ol{padding:0;list-style:none;counter-reset:step;margin:24px 0}
+li{position:relative;padding:0 0 0 40px;margin:18px 0;min-height:28px}
+li:before{counter-increment:step;content:counter(step);font-weight:650;display:grid;place-items:center;position:absolute;left:0;top:-2px;width:28px;height:28px;border-radius:50%;background:#e6f1ff;color:#154f95}
+strong{color:#162f50}
+button{cursor:pointer;padding:15px 24px;background:#185ac0;color:#fff;font:inherit;font-weight:640;border:none;border-radius:30px}
+button:hover{background:#0e489f}button:focus-visible,summary:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #1772d1;outline-offset:4px}
+button.alt{background:#e6f1ff;color:#134581}button.alt:hover{background:#d1e5ff}
+button.link{color:#154f95;background:none;padding:8px 4px;text-decoration:underline}
+label{display:flex;gap:13px;padding:14px;background:#eef5fd;border-radius:16px;margin:12px 0}
+label small,section>small{display:block} section>small{margin-top:14px}
+input{width:22px;height:22px;accent-color:#175aca;flex:none}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+details{margin-top:20px;font-size:15px;color:#435d7b}summary{cursor:pointer;font-weight:600;color:#1d508a}details p{margin:10px 0}
+a{color:#134f9f}
+#museBox{border:1px solid #b5ceeb;border-radius:16px;padding:16px;margin:12px 0}
+#museBox small{display:block;margin-top:4px}
+#museBox button{font-size:15px;padding:8px 14px}
+#museBox.drag{background:#eef6ff;outline:3px dashed #185ac0}
+#museBox.ready{background:#eef9f5;border-color:#b9e1d5}
+#museBox.ready strong,#museBox.ready small{color:#115845}
+#fileStatus.error{color:#9d341b}
+#openMuse{margin-bottom:20px}
+#pick{margin:12px 8px 0 0}#dropHint{color:#516883;font-size:14px}
+button:disabled{cursor:default;opacity:.55}
+progress{width:100%;height:14px;accent-color:#2564c9}
+#notice{padding:14px 18px;color:#764116;background:#fff4da;border-radius:14px;white-space:pre-line}
+footer{padding:24px 0;align-items:baseline}footer details{margin:0;text-align:right}pre{white-space:pre-wrap;text-align:left;font-size:12px}
+@media(max-width:740px){main{display:block}aside{padding:0;height:150px;overflow:hidden}aside svg{height:190px}article{padding:24px;min-height:0}header{padding:22px 0;font-size:17px}header small{font-size:12px}footer{display:block}footer details{text-align:left;margin-top:12px}}
+</style>
+</head>
+<body>
+<header><span><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#185ac0"/><path fill="white" d="M8 10q0-2 3-2h14q3 0 3 3v10q0 3-3 3h-8l-5 5v-5h-1q-3 0-3-3z"/><path d="M13 15h10M13 19h6" stroke="#185ac0" stroke-width="2" stroke-linecap="round"/></svg>Muse Dashboard</span><small>USB setup · v{{VERSION}}</small></header>
+<main>
+<aside aria-hidden="true"><svg viewBox="0 0 400 510">
+<defs>
+<linearGradient id="shell" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e4ecf7"/></linearGradient>
+<filter id="shadow" x="-35%" width="175%" y="-30%" height="175%"><feDropShadow dx="0" dy="16" stdDeviation="13" flood-color="#173b74" flood-opacity=".24"/></filter>
+</defs>
+<g filter="url(#shadow)"><rect x="62" y="53" width="276" height="396" rx="14" fill="#9fb8d6"/><rect x="62" y="46" width="276" height="396" rx="14" fill="url(#shell)"/>
+<rect x="79" y="65" width="242" height="356" rx="6" fill="#182434"/>
+<circle cx="329" cy="108" r="3.8" fill="#354d69"/><circle cx="329" cy="119" r="1.8" fill="#617994"/>
+<rect x="95" y="83" width="52" height="23" rx="12" fill="#bad5f0"/>
+<g font-family="system-ui" font-size="11" font-weight="600"><text x="105" y="99" fill="#193556">Home</text><text x="158" y="99" fill="#fff">Apps</text><text x="266" y="99" fill="#fff">9:41</text></g>
+<rect x="142" y="130" width="116" height="31" rx="15" fill="#e2f2ff"/><path d="M194 160l1 7 10-7" fill="#e2f2ff"/>
+<text x="200" y="150" fill="#18324f" text-anchor="middle" font-family="system-ui" font-weight="600" font-size="13">Hey Muse</text>
+<circle cx="200" cy="217" r="42" fill="#2b4461"/><g stroke="#badcff" stroke-width="5" stroke-linecap="round"><path d="M176 212v10m12-19v28m12-36v44m12-33v22m12-17v12"/></g>
+<rect x="96" y="281" width="208" height="55" rx="13" fill="#98bef4"/><rect x="96" y="345" width="208" height="55" rx="13" fill="#dceeff"/>
+<g stroke="#214b83" stroke-linecap="round" fill="none" stroke-width="3"><rect x="111" y="299" width="18" height="18" rx="5"/><path d="m115 308 4 4 7-8"/><circle cx="120" cy="372" r="9"/><path d="M120 367v5l4 3"/></g>
+<g stroke-linecap="round" stroke-width="6" stroke="#244875"><path d="M146 302h91m-91 64h64"/><path opacity=".38" d="M146 315h52m-52 64h105"/></g>
+</g>
+<path d="M200 456v10q0 22 30 22h102q36 0 36-35v-66" fill="none" stroke="#fff" stroke-width="9"/>
+<rect x="188" y="445" width="24" height="22" rx="5" fill="#fff"/><rect x="357" y="373" width="22" height="29" rx="5" fill="#fff"/><rect x="361" y="360" width="14" height="13" rx="2" fill="#6785a6"/>
+</svg></aside>
+<article>
+<nav aria-label="Setup steps"><span class="on">Connect</span><span>Install</span><span>Finish</span></nav>
+<p id="notice" role="alert" hidden></p>
+<section id="start"><h1>Connect your Portal</h1>
+<p>Install Muse, set up a new Home screen, or do both. Dashboard is included. You can add the Muse app from a separate download.</p>
+<ol><li>Turn on <strong>ADB enabled</strong> in Portal settings. Keep the screen awake.</li>
+<li>Connect the Portal to this computer with a <strong>USB data cable</strong>.</li>
+<li>Choose your Portal below, then approve <strong>Allow USB debugging</strong> on its screen for this session.</li></ol>
+<button id="connect">Choose Portal &nbsp; →</button>
+<small>You’ll review the options before anything is installed.</small>
+</section>
+<section id="wait" aria-live="polite" hidden><h1 id="status"></h1><p id="instruction"></p>
+<progress aria-label="Setup progress" max="100"></progress><div class="actions"><button id="cancel" class="alt">Cancel</button></div></section>
+<section id="options" hidden><h1 id="device"></h1><p id="detected"></p>
+<div id="museBox" hidden>
+<strong id="museTitle">Add Muse for voice calls</strong>
+<div id="getMuse"><small><a id="download" target="_blank" rel="noopener noreferrer">Get Muse from APKPure ↗</a> (third-party site). Click <strong>Download APK</strong> for this version. Save the 63.1 MB file on this computer, then come back here.</small>
+<input id="file" type="file" accept=".apk" hidden>
+<button id="pick" class="alt">Choose Muse APK</button><span id="dropHint">or drop it here</span></div>
+<small id="fileStatus" role="status"></small>
+<button id="clearFile" class="link" hidden>Remove file</button>
+<button id="onlyMuse" class="link" hidden>Install Muse only</button>
+</div>
+<label><input id="home" type="checkbox"><span><strong>Make Dashboard my Home screen</strong><small id="homeHint"></small></span></label>
+<label id="voiceOption"><input id="voice" type="checkbox"><span><strong>Set up Hey Muse calls</strong><small>Enable the Hey Muse accessibility service. It can read the Muse window and press its call button. You choose when to start listening on the Portal.</small></span></label>
+<div class="actions"><button id="install">Install dashboard</button><button class="alt disconnect">Disconnect</button></div>
+<button id="restore" class="link">Restore original Portal Home</button>
+<small id="scope">Installing keeps existing dashboard data.</small>
+</section>
+<section id="done" hidden><h1 id="result">Dashboard installed</h1><p id="summary"></p>
+<p id="wake"></p>
+<button id="openMuse" class="alt" hidden>Open Muse on Portal</button>
+<div id="pair"><h2>Bring your cards to Home</h2>
+<p>Open <strong>Launcher settings → Muse display → Bluetooth pairing</strong> on your Portal. You can skip this if already paired.</p>
+<details><summary>Pair using your phone</summary>
+<p>Get a <a href="https://gadgets.muse.ai/settings/sdk-tokens" target="_blank" rel="noopener noreferrer">Muse Gadget SDK token</a>. Create a QR code locally below. On the Portal, tap <strong>Scan setup QR</strong>.</p>
+<button id="qr" class="alt">Open offline QR helper</button>
+<p>On your phone in Muse, enable community devices in Settings → Devices → Developer mode. Add the MuseGadget shown on your Portal and confirm any matching codes.</p></details>
+</div>
+<div class="actions"><button class="disconnect">Finish &amp; disconnect</button><button id="undo" class="link">Undo Home change</button></div>
+</section>
+<section id="restored" hidden><h1>Home restored</h1><p>The selected launcher is your default again. Muse Dashboard and your settings are still on your Portal.</p><button class="disconnect">Finish &amp; disconnect</button></section>
+<section id="closed" hidden><h1>Safe to unplug</h1><p>Turn off USB debugging in Portal settings when you’re finished. You can reopen this file to update or restore Home.</p><button class="alt" id="again">Connect again</button></section>
+<details id="help"><summary>Can’t find your Portal?</summary>
+<p>Use desktop Chrome or Edge. Check that this is a data cable and connect directly to the computer. Recheck ADB after restarting the Portal.</p>
+<p>Close other Android tools. An existing ADB server may own the USB connection. If you use platform tools, run <code>adb kill-server</code> once they are idle. Windows may need a compatible Android USB driver.</p>
+<p>Requires an ARM64 Portal touchscreen with Android 10 or later and the original Home app. Tested model for development is Portal Mini.</p></details>
+<noscript>Open this file in Chrome or Edge with JavaScript enabled.</noscript>
+</article></main>
+<footer><span>Independent community project · Not affiliated with Meta</span><details><summary>Software notices</summary><pre>{{NOTICES}}</pre></details></footer>
+<script id="qrData" type="application/octet-stream">{{QR}}</script>
+<script>{{JS}}</script>
+<script id="apk" type="application/octet-stream">{{APK}}</script>
+</body></html>
